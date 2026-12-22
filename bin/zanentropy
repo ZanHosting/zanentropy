@@ -1,0 +1,89 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * The command of the zanentropy package: its data files, checked where they
+ * are installed.
+ *
+ *     vendor/bin/zanentropy check [<larger known-password file>]
+ *         every data file opened and its checksum checked, as at a deploy;
+ *         exits with 1 and prints each problem when any file fails
+ *     vendor/bin/zanentropy verify <larger known-password file>
+ *         a file too large to read through at each worker's first open,
+ *         read through once where it is installed; when its checksum
+ *         matches, writes the stamp beside it that workers check it by,
+ *         and exits with 1 when it does not
+ *
+ * Building the data files is not in the package.
+ */
+
+declare(strict_types=1);
+
+use ZanHosting\ZanEntropy\DataFile;
+use ZanHosting\ZanEntropy\DataFileException;
+use ZanHosting\ZanEntropy\ZanEntropy;
+
+$autoloads = [
+    $GLOBALS['_composer_autoload_path'] ?? null,
+    __DIR__ . '/../vendor/autoload.php',
+    __DIR__ . '/../../../autoload.php',
+];
+foreach ($autoloads as $autoload) {
+    if ($autoload !== null && is_file(filename: $autoload)) {
+        require $autoload;
+        break;
+    }
+}
+if (!class_exists(class: ZanEntropy::class)) {
+    fwrite(stream: STDERR, data: "Run `composer install` first.\n");
+    exit(2);
+}
+
+ini_set(option: 'memory_limit', value: '-1');
+$arguments = $_SERVER['argv'];
+$action = $arguments[1] ?? null;
+
+if ($action === 'verify' && count(value: $arguments) === 3) {
+    try {
+        $isWhole = DataFile::stamp(path: $arguments[2]);
+    } catch (DataFileException $exception) {
+        fwrite(stream: STDERR, data: $exception->getMessage() . "\n");
+        exit(1);
+    }
+    echo
+        $isWhole
+            ? "{$arguments[2]} matches its checksum; its stamp is written\n"
+            : "{$arguments[2]} does not match its checksum; it must not be used\n";
+    exit($isWhole ? 0 : 1);
+}
+if ($action === 'check' && count(value: $arguments) <= 3) {
+    $problems = new ZanEntropy(
+        largerKnownPasswordFile: $arguments[2] ?? null,
+    )->checkDataFiles();
+    if (!isset($arguments[2])) {
+        // Without a larger file named, that one is not a problem.
+        $problems = array_values(
+            array: array_filter(
+                array: $problems,
+                callback: static fn(string $problem): bool => !str_starts_with(
+                    haystack: $problem,
+                    needle: 'No larger',
+                ),
+            ),
+        );
+    }
+    echo
+        $problems === []
+            ? "every data file is sound\n"
+            : implode(
+                separator: "\n",
+                array: $problems,
+            ) . "\n";
+    exit($problems === [] ? 0 : 1);
+}
+fwrite(
+    stream: STDERR,
+    data: "usage: zanentropy check [<larger known-password file>]\n"
+        . "       zanentropy verify <larger known-password file>\n",
+);
+exit(1);
