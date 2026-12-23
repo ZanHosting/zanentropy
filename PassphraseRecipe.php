@@ -30,12 +30,11 @@ use function ucfirst;
 use const INF;
 
 /**
- * The generator's passphrase recipe, and the reading of a string as one
- * of its phrases. The recipe: 2 to 10 words from the passphrase list,
- * joined by one of eight symbols, perhaps with a number from 0 to 99 on
- * one of the words, perhaps capitalised. A string the recipe can make is
- * priced as an attacker who knows the recipe would: by its place among
- * every phrase of every variant no larger than its own.
+ * Generator's passphrase recipe and parser for strings that match it: 2 to 10
+ * words from the passphrase list, joined by one of eight symbols, optionally
+ * with a number from 0 to 99 on one word, and optionally capitalized. Any
+ * matching string is priced as an attacker who knows the recipe would: by its
+ * rank among all variants no larger than its own.
  */
 final class PassphraseRecipe
 {

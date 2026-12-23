@@ -22,47 +22,42 @@ use function strtoupper;
 use function ucfirst;
 
 /**
- * Makes random passwords and passphrases, each priced exactly by its
- * recipe: every choice is one even draw, and how many options each draw
- * has follows from the recipe alone, never from an earlier draw, so every
- * secret a recipe makes is equally likely and its bits are log2 of how
- * many it can make. The caller's settings (the length, the words, the
- * number, the capitals) are public and add nothing.
+ * Generates random passwords and passphrases with exact entropy calculated
+ * from their recipe: every choice is drawn uniformly, and the option count for
+ * each draw depends only on the recipe (never on prior draws), so every output
+ * is equally likely with entropy log2(output count). Recipe settings (length,
+ * word count, number, capitalization) are public and add no entropy.
  */
 final class SecretGenerator
 {
     /**
-     * What a secret made for a requirement adds over the gate's bits. The
-     * measure reads 1 random password in 100 four to seven bits under its
-     * exact bits, and 1 in 1,000 about nine to eleven under (a run that
-     * reads as a word, a walk, a date or a leaked password), so six bits,
-     * about one character, leaves fewer than 1 in 200 under the gate at
-     * the first draw.
+     * Extra entropy added above the target gate for generated passwords.
+     * The estimator scores 1 in 100 random passwords 4–7 bits below exact
+     * entropy and 1 in 1,000 roughly 9–11 bits below (chance words, walks,
+     * dates, or leaked passwords), so a 6-bit margin (~1 character) leaves
+     * fewer than 1 in 200 below the gate on the first draw.
      */
     public const float RANDOM_PASSWORD_MARGIN_BITS = 6.0;
 
     /**
-     * What a passphrase made for a requirement, and the written advice
-     * for words (StrengthJudge), add over the gate's bits, so the advice
-     * and a passphrase made for the same gate name the same size. The
-     * measure reads most passphrases of the recipe 1.0 to 1.6 bits over
-     * their exact bits, but a person following the advice by hand does
-     * not draw again as madeFor() does. Two bits move ZanAuth's good from two
-     * words with a number (0.7 bits over the gate, 2.2% of random draws
-     * refused) to three words, and change no other size at its levels.
-     * What a margin cannot remove: about 1 in 150 pairs of random words
-     * make a common phrase, which the measure rightly prices low.
+     * Extra entropy added above the target gate for generated passphrases and
+     * word-count advice (`StrengthJudge`), keeping both recommendations aligned.
+     * Most recipe passphrases score 1.0–1.6 bits above their exact entropy,
+     * though humans following advice by hand do not redraw on rejection like
+     * `madeFor()`. Two bits move ZanAuth's "good" tier from two words with a
+     * number (0.7 bits above the gate, 2.2% rejection rate) to three words,
+     * without changing other levels. Note: about 1 in 150 random word pairs
+     * form a common phrase, which the estimator rightly scores lower.
      */
     public const float PASSPHRASE_MARGIN_BITS = 2.0;
-    /** Draws before giving up on a secret the measure passes (never reached in the checks). */
+    /** Maximum redraw attempts before giving up (never hit in our checks). */
     private const int MOST_DRAWS = 64;
     private const int LONGEST_RANDOM_PASSWORD = 1024;
 
     /**
-     * Where the draws come from: always the operating system's secure
-     * source. No caller can hand in another, so no caller can make the
-     * generator predictable; the package's own scratch checks swap it by
-     * reflection to walk a recipe's every output.
+     * Randomness source: always the OS CSPRNG. Callers cannot inject a custom
+     * source, preventing predictable output; internal test scripts swap it via
+     * reflection to enumerate a recipe's outputs.
      */
     private UniformIntegerSource $randomness;
 
@@ -71,7 +66,9 @@ final class SecretGenerator
         $this->randomness = new SecureUniformIntegers();
     }
 
-    /** A random password of `$length` characters from `$set`. */
+    /**
+     * Generates a random password of `$length` characters drawn uniformly from `$set`.
+     */
     public function randomPassword(
         CharacterSet $set,
         int $length,
@@ -98,7 +95,7 @@ final class SecretGenerator
         );
     }
 
-    /** The fewest characters of `$set` that give at least `$bits`. */
+    /** Returns the fewest characters from `$set` needed to reach at least `$bits` of entropy. */
     public static function randomPasswordLength(
         CharacterSet $set,
         float $bits,
@@ -107,9 +104,9 @@ final class SecretGenerator
     }
 
     /**
-     * A passphrase of `$words` words from the passphrase list, joined by
-     * one of the recipe's separators, with a number from 0 to 99 on one of
-     * them when `$withNumber`.
+     * Generates a passphrase of `$words` words from the passphrase list, joined
+     * by one of the recipe's separators, optionally adding a number from 0 to 99
+     * to one word when `$withNumber` is true.
      */
     public function passphrase(
         int $words,
@@ -182,9 +179,9 @@ final class SecretGenerator
     }
 
     /**
-     * The smallest passphrase with at least `$bits`: the fewest words and,
-     * at that many, no number unless it is needed. `$withNumber` true or
-     * false fixes the number; null lets the size choose.
+     * Returns the smallest passphrase recipe reaching at least `$bits`: fewest
+     * words, and no number unless needed at that word count. Setting
+     * `$withNumber` to true or false forces the choice; null picks automatically.
      */
     public static function passphraseSize(
         float $bits,
@@ -215,7 +212,7 @@ final class SecretGenerator
         );
     }
 
-    /** The exact bits of the largest passphrase the recipe makes: ten words and a number. */
+    /** Returns exact entropy bits for the largest recipe passphrase (ten words plus a number). */
     public static function largestPassphraseBits(?int $listSize = null): float
     {
         return PassphraseRecipe::bits(
@@ -226,12 +223,11 @@ final class SecretGenerator
     }
 
     /**
-     * A secret made for `$requirement` by the smallest recipe that reaches
-     * its gate (with the margin above), measured, and drawn again in the
-     * rare case the measure reads it under the gate, so that what is made
-     * for a gate always passes it. Drawing again leaves a share f of the
-     * recipe's secrets out, which lowers its bits by log2(1 / (1 - f));
-     * the checks show f under 1 in 200, under 0.01 bits.
+     * Generates a secret for `$requirement` using the smallest recipe that meets
+     * its gate (including the margin above), measures it, and redraws in the rare
+     * case it scores below the gate so returned secrets always pass. Redrawing
+     * excludes a fraction f of recipe outputs, reducing entropy by
+     * log2(1 / (1 - f)); our checks show f < 1/200 (under 0.01 bits).
      */
     public function madeFor(
         StrengthRequirement $requirement,

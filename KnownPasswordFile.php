@@ -17,43 +17,39 @@ use function strcmp;
 use function substr;
 
 /**
- * The passwords of the leaked lists, as a sorted file of short hashes read
- * in place. Have I Been Pwned's Pwned Passwords is the source: it
- * publishes each password as its SHA-1 with how often it was seen, so a
- * password is found by its SHA-1. The package ships the million most seen
- * (7 MB); the caller may name a larger file of the same format, such as
- * the hundred million most seen (701 MB).
- * The file, format "ZEKP" version 2, all integers big-endian:
+ * Sorted binary index of leaked-password SHA-1 prefixes for random-access
+ * lookups. Built from Have I Been Pwned's Pwned Passwords (SHA-1 hashes with
+ * prevalence counts). The package bundles the top 1 million (7 MB); callers may
+ * supply a larger file in the same format, such as the top 100 million (701 MB).
+ *
+ * File format ("ZEKP" version 2, all integers big-endian):
  *     header, 64 bytes
  *          0  4  "ZEKP"
  *          4  2  version (2)
- *          6  1  d: how many hex digits of the SHA-1 name the bucket, 1 to 7
- *          7  1  s: how many bytes of the SHA-1 after them are stored
- *          8  1  r: bytes in a record, s + 1
+ *          6  1  d: hex digits of the SHA-1 used as the bucket index, 1 to 7
+ *          7  1  s: remaining SHA-1 bytes stored per record
+ *          8  1  r: bytes per record, s + 1
  *          9  1  reserved
  *         10  2  C: rank classes, 1 to 256
- *         12  4  the fewest times an entry in the file was seen
+ *         12  4  minimum occurrence count in the file
  *         16  8  N: entries in the file
- *         24  8  entries in the whole list
- *         32  8  times seen, summed over the whole list
- *         40  4  the list's date, yyyymmdd
- *         44  4  where the class table starts (64)
- *         48  8  where the index starts (64 + 16 C)
- *         56  8  where the records start (the index + 4 (16^d + 1))
- *     the class table: C records of 16 bytes, the first rank, the last
- *     rank, the fewest and the most times seen, each u32; ranks count in
- *     the whole list, 1 the most seen
- *     the index: 16^d + 1 u32 record numbers; bucket b has the records
- *     from the b-th to the next
- *     the records, sorted by key within each bucket: the s bytes, then
- *     the rank class, u8
- *     the checksum, 16 bytes (DataFile)
- * Version 2 is version 1 with the checksum at the end; the builder turns
- * one into the other. Opening checks every field of the header against
- * the others and against the file's size, and a lookup checks each bound
- * it reads, so a damaged file raises a DataFileException instead of
- * answering. A lookup reads one index pair, one bucket and, when found,
- * one class record: under 3 KB however large the file.
+ *         24  8  entries in the full list
+ *         32  8  total occurrence count summed over the full list
+ *         40  4  list date, yyyymmdd
+ *         44  4  class table offset (64)
+ *         48  8  bucket index offset (64 + 16 * C)
+ *         56  8  records offset (index offset + 4 * (16^d + 1))
+ *     class table: C records of 16 bytes (first rank, last rank, minimum count,
+ *     maximum count, each u32); ranks are 1-based across the full list
+ *     index: 16^d + 1 u32 record indices; bucket b holds [index[b], index[b+1])
+ *     records, sorted by key within each bucket: s key bytes, then u8 rank class
+ *     checksum: 16 bytes (DataFile)
+ *
+ * Version 2 appends the checksum to version 1. Opening validates every header
+ * field against the others and against the file size, and lookups bounds-check
+ * every read so corruption throws DataFileException. Each lookup reads one
+ * index pair, one bucket, and (on a hit) one class record—under 3 KB
+ * regardless of file size.
  */
 final class KnownPasswordFile
 {
@@ -72,7 +68,7 @@ final class KnownPasswordFile
     private int $index;
     private int $records;
 
-    /** @var array<string, ?int> The guesses of each string looked up in the measuring under way, or null. */
+    /** @var array<string, ?int> Cached guess counts for strings checked during the current measurement (or null if absent). */
     private array $looked = [];
 
     private function __construct(private DataFile $file, string $header)
@@ -122,7 +118,7 @@ final class KnownPasswordFile
         }
     }
 
-    /** The file at `$path`, the package's own unless another is named, open for one measuring. */
+    /** Opens the file at `$path` (defaulting to the bundled top million) for a single measurement. */
     public static function open(string $path = self::FILE): self
     {
         [$file, $header] = DataFile::open(
@@ -140,7 +136,7 @@ final class KnownPasswordFile
         $this->looked = [];
     }
 
-    /** Which list this is: how many passwords it holds and how often the least seen was seen. */
+    /** Returns metadata describing this list: entry count and minimum prevalence count. */
     public function source(bool $isLargerFile): KnownPasswordSource
     {
         return new KnownPasswordSource(
@@ -150,13 +146,13 @@ final class KnownPasswordFile
         );
     }
 
-    /** Whether the file's checksum matches its bytes; reads the whole file once. */
+    /** Verifies the file's checksum by reading the entire file once. */
     public function checksumMatches(): bool
     {
         return $this->file->checksumMatches();
     }
 
-    /** How many guesses an attacker who tries the list in order needs for `$password`, or null when it is not in the file. */
+    /** Returns estimated guesses needed for an attacker scanning the list in order to hit `$password`, or null if absent. */
     public function guesses(#[SensitiveParameter] string $password): ?int
     {
         if (array_key_exists(key: $password, array: $this->looked)) {
@@ -168,14 +164,14 @@ final class KnownPasswordFile
             )?->guesses;
     }
 
-    /** Where `$password` ranks among the leaked passwords, or null when it is not in the file. */
+    /** Returns the rank range of `$password` in the leaked-password list, or null if absent. */
     public function find(#[SensitiveParameter] string $password): ?KnownPasswordRank
     {
         $class = $this->rankClassOf(password: $password);
         return $class === null ? null : $this->rankOf(class: $class);
     }
 
-    /** The rank class of `$password` in this file, or null when it is not in it; for the builder of smaller files. */
+    /** Returns the rank class byte for `$password`, or null if absent (used when building smaller subset files). */
     public function rankClassOf(#[SensitiveParameter] string $password): ?int
     {
         $sha1 = sha1(string: $password);
@@ -239,8 +235,8 @@ final class KnownPasswordFile
     }
 
     /**
-     * The file's header and class table as they are, so that a file made
-     * from part of this one keeps its global ranks.
+     * Returns the raw header and class table bytes so subset files built from
+     * this one preserve global rank numbering.
      *
      * @return array{string, string}
      */

@@ -7,12 +7,11 @@ namespace ZanHosting\ZanEntropy;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 
 /**
- * The pieces found in one string, as the path search reads them: each
- * piece by where it ends and by where it begins, and the runs of
- * characters longer than a short run only as numbers (their bits and
- * split term by where they begin and end), since a string of 128
- * characters has over 6,000 of them and the path takes few. Held for one
- * string and let go with it.
+ * Candidate pieces indexed for the shortest-path search: pieces grouped by end
+ * and start position, plus longer character runs stored only as numeric costs
+ * (bit cost and split term indexed by start/end) because a 128-character string
+ * has over 6,000 such runs and the optimal path uses few of them. Released
+ * once the string finishes measuring.
  */
 final readonly class PieceGraph
 {

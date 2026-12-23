@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace ZanHosting\ZanEntropy\_interface;
 
 /**
- * Where the generator's choices come from: each an integer from 0 to
- * one less than the count, every one equally likely. The generator's bits
- * are exact only when it is.
+ * Uniform random integer source used by the generator. Each draw must be
+ * equally likely in `[0, $count - 1]` for the reported bit entropy to be exact.
  */
 interface UniformIntegerSource
 {
-    /** An integer from 0 to `$count` - 1, each equally likely. */
+    /** Returns a uniformly random integer from 0 to `$count - 1`. */
     public function below(int $count): int;
 }

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** How characters nothing else explains are priced: the cheaper of two models. */
+/** Pricing model for characters not explained by another pattern (the cheaper of the two is chosen). */
 enum CharacterModel
 {
-    /** Every character drawn evenly from an alphabet, counting the smaller alphabets an attacker tries first. */
+    /** Uniform draw from the smallest covering alphabet, counting smaller alphabets tried earlier. */
     case ALPHABET;
-    /** Letters priced by how often each follows the one before it in English words. */
+    /** Letters priced by English bigram transition frequencies. */
     case LETTER_PAIRS;
 }

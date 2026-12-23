@@ -32,15 +32,15 @@ $requirement = new StrengthRequirement(
     gate: StrengthGate::DECENT,
 );
 
-$judgement = $entropy->judge(
+$judgment = $entropy->judge(
     text: 'Summer2025!',
     requirement: $requirement,
     contextWords: ['Example App', 'alice@example.com'],
 );
 
-if (!$judgement->meetsRequirement) {
-    $gate = $judgement->gate; // StrengthGate enum case
-    foreach ($judgement->advice as $item) {
+if (!$judgment->meetsRequirement) {
+    $gate = $judgment->gate; // StrengthGate enum case
+    foreach ($judgment->advice as $item) {
         // $item->advice (StrengthAdvice), $item->count (?int),
         // and $item->text() (LocalizedText for zanhosting/zanlingo).
     }
@@ -67,7 +67,7 @@ use ZanHosting\ZanLingo\ZanLingo;
 use ZanHosting\ZanLingo\_enum\Language;
 
 $entropy = new ZanEntropy();
-$judgement = $entropy->judge(
+$judgment = $entropy->judge(
     text: 'Summer2025!',
     requirement: new StrengthRequirement(
         storage: new Argon2idStorage(memoryKib: 65536, passes: 4, lanes: 1),
@@ -82,7 +82,7 @@ $lingo = new ZanLingo(
     store: new FileLocalizedStringStore(folders: $folders),
 );
 
-foreach ($judgement->advice as $item) {
+foreach ($judgment->advice as $item) {
     $localized = $item->text();
     echo $lingo->text(
         text: $localized->text,
@@ -122,16 +122,16 @@ $secret = $entropy->madeFor(requirement: $requirement);
 // $secret->text (string), $secret->exactBits (float)
 ```
 
-## What a caller gets
+## Return values
 
-`ZanEntropy::judge()` is the standard entry point for checking a user's password. It returns a `StrengthJudgement` containing:
+`ZanEntropy::judge()` is the standard entry point for checking a user's password. It returns a `StrengthJudgment` containing:
 
 - the strength gate the password reaches;
 - whether it meets the requirement;
-- the kinds of advice to show the user (each kind once, with a count where applicable, such as how many words to add). `StrengthAdviceItem::text()` builds a localized text where counts from two to ten are written as words. Suggested improvements include a small margin above the requirement so someone following the advice by hand will pass, and the advice never asks for fewer words than the person already typed. If someone typed enough words from a predictable phrase, the advice explains that the same number of random words would pass;
+- the kinds of advice to show the user (each kind once, with a count where applicable, such as how many words to add). `StrengthAdviceItem::text()` builds a localized text where counts from two to ten are written as words. Suggested improvements include a small margin above the requirement so someone following the advice by hand will pass, and the advice never suggests fewer words than the user already entered. If someone entered enough words from a predictable phrase, the advice explains that the same number of random words would pass;
 - which leaked-password file was used.
 
-A `StrengthJudgement` doesn't expose bit counts, crack times, or piece positions. Because the gate is a coarse strength band and the advice names only general kinds of weakness, the result doesn't narrow an attacker's search and is safe to show to the person who typed the password.
+A `StrengthJudgment` doesn't expose bit counts, crack times, or piece positions. Because the gate is a coarse strength band and the advice names only general kinds of weakness, the result doesn't narrow an attacker's search and is safe to show to the user.
 
 `ZanEntropy::measureInDetail()` returns bit counts and the matched pieces. It is intended only for the package's own tests and diagnostic tools, and its output is sensitive:
 
@@ -145,7 +145,7 @@ Never log, cache, queue, or forward a detailed measurement. Its types fail loudl
 
 Every parameter that accepts a password is marked `#[SensitiveParameter]` so stack traces don't expose it.
 
-## How the measure works
+## How strength is measured
 
 A password is only as strong as its cheapest description. The library recognizes common patterns people use when choosing passwords: words and names, leaked passwords, numbers and dates, keyboard walks, runs and repeats, common word pairs and phrases, and the generator's own recipes. It prices each pattern as a knowledgeable attacker would, based on how early such strings appear in real leaked-password lists, and finds the cheapest way to cover the whole string. That total cost in bits is then converted into a strength gate for your storage scheme and attacker model.
 
@@ -156,7 +156,7 @@ The search is exact over the pieces it recognizes, so adding more knowledge (suc
 All bundled data files live in `data/`, and every file ends with a checksum. No file is used before its integrity is verified, and the library never returns an estimate from a damaged file:
 
 - **Bundled package files:** The first time a worker opens a file, it reads the whole file and verifies its checksum. Across all bundled files, that totals 38 MB and takes about 50 ms once per worker. Afterward, the worker caches only each file's device, inode, size, and modification time so subsequent opens cost a single `fstat`. The two small price tables are read in full and verified on every check.
-- **Files larger than 64 MB:** A large optional leaked-password file (such as a 701 MB file of 100 million leaked passwords) is verified once when installed by running `vendor/bin/zanentropy verify <file>`. That command writes a `<file>.verified` stamp beside the file containing its size, modification time, a digest of its first megabyte, and its stored checksum. Workers then check the file against its stamp. If a large file has no stamp or no longer matches it, the library ignores it, falls back to the bundled top-million file, and reports the issue in both `ZanEntropy::$largerKnownPasswordFileProblem` and every `StrengthJudgement`.
+- **Files larger than 64 MB:** A large optional leaked-password file (such as a 701 MB file of 100 million leaked passwords) is verified once when installed by running `vendor/bin/zanentropy verify <file>`. That command writes a `<file>.verified` stamp beside the file containing its size, modification time, a digest of its first megabyte, and its stored checksum. Workers then check the file against its stamp. If a large file has no stamp or no longer matches it, the library ignores it, falls back to the bundled top-million file, and reports the issue in both `ZanEntropy::$largerKnownPasswordFileProblem` and every `StrengthJudgment`.
 - **Damaged package files:** If a bundled data file fails its checksum, the library throws `DataFileException` instead of returning a rating.
 - **Bounds checks:** Every offset read from a data file is bounds-checked and throws `DataFileException` on corruption rather than reading from the wrong position.
 
@@ -170,14 +170,14 @@ Run `vendor/bin/zanentropy check` or call `ZanEntropy::checkDataFiles()` during 
 | `pattern-prices.bin` | Measured prices for keyboard walks, dates, endings, capitals, and other habits | 0.1 MB |
 | `en-passphrase-words.bin` | 8,192 words used by the passphrase generator | 64 KB |
 
-You can pass the path to a larger leaked-password file in the same format (such as the top 100 million leaked passwords, 701 MB) to `new ZanEntropy($path)`. Every `StrengthJudgement` reports which file was used, and `ZanEntropy::isLargerKnownPasswordFileInPlace()` reports whether the larger file is active. Each lookup reads less than 3 KB, taking about 60 microseconds when its page isn't in memory and under 2 microseconds when cached, and a 16-character string performs about 120 lookups. Any server using the larger file should keep it in memory.
+You can pass the path to a larger leaked-password file in the same format (such as the top 100 million leaked passwords, 701 MB) to `new ZanEntropy($path)`. Every `StrengthJudgment` reports which file was used, and `ZanEntropy::isLargerKnownPasswordFileInPlace()` reports whether the larger file is active. Each lookup reads less than 3 KB, taking about 60 microseconds when its page isn't in memory and under 2 microseconds when cached, and a 16-character string performs about 120 lookups. Any server using the larger file should keep it in memory.
 
-### Where the data comes from
+### Data sources
 
 - **Leaked passwords:** Built from Have I Been Pwned's [Pwned Passwords](https://haveibeenpwned.com/Passwords). The file stores only the leading bytes of each password's SHA-1 hash and a rank class; it contains no passwords in plain text.
 - **Words, names, and passphrase list:** Built from our own counts of public-domain texts (Common Pile's Project Gutenberg and pre-1929 books, plus US government documents such as congressional hearings and records for modern vocabulary) and US Census 2000 surnames. First names come from the same texts as words that normally appear capitalized. A word's rank is then set by how often it appears as a whole password in Pwned Passwords, falling back to the text count when the list doesn't contain it. The 8,192-word passphrase list is drawn from the same public-domain counts.
 
-## Speed
+## Performance
 
 Mean time per call measured on a desktop processor (PHP 8.5, JIT disabled):
 
@@ -191,7 +191,7 @@ Mean time per call measured on a desktop processor (PHP 8.5, JIT disabled):
 - **Worst-case inputs:** Across a stress suite of 2,520 adversarial strings (16 to 320 characters of look-alikes, digits, and symbols), the slowest took 351 ms at worst and 171 ms at the median of five runs, with 18 MB peak memory. Because only the first 128 characters are measured, longer inputs don't cost more.
 - **Impact on web forms:** A pathological input can occupy a PHP worker for roughly a third of a second. Keep rate limits on password forms, and run strength checks only after cheaper validation checks have passed.
 
-## What the measure doesn't see
+## Known limitations
 
 The library is evaluated against two sets of real leaked passwords whose true rank in a 2.07-billion-password list is below 2^28. "Too strong" means rated more than 5 bits above its real rank (the dangerous direction). "Accepted" means rated at or above 32.56 bits, the `DECENT` gate against `Attacker::SIGN_IN_LIMITED_LIGHTLY` (a sign-in page allowing about 100 guesses a second, where hashing speed doesn't govern the limit), despite having a real rank below 2^28.
 
@@ -225,12 +225,12 @@ The fresh set is intentionally difficult: out of 1.26 million candidates, only 6
   - Only the first 128 characters are measured. A longer string receives the score of its first 128 characters; it isn't rated stronger for additional length and isn't rejected.
   - Any unexplained run longer than 64 characters is split into multiple runs, which adds at most 18 bits and affects only strings already above 450 bits.
   - The 128-character cap is large enough for the generator's longest passphrases to be recognized as their recipe, and the strongest storage-and-attacker combination in the package needs 89.3 bits for the top gate.
-- **Verification and logging boundaries:** Bundled data files are checked when a worker first opens them, and large external files are checked against their `.verified` stamp (see "Data files"). Never log or cache detailed measurements (see "What a caller gets").
+- **Verification and logging boundaries:** Bundled data files are checked when a worker first opens them, and large external files are checked against their `.verified` stamp (see [Data files](#data-files)). Never log or cache detailed measurements (see [Return values](#return-values)).
 
 ## Main components
 
 - `ZanEntropy`: Main entry point for judging passwords (`judge()`), generating passwords and passphrases (`madeFor()`, `passphrase()`, and `randomPassword()`), locating bundled word files (`mapFolder()`), checking data files (`checkDataFiles()`), and running diagnostic measurements (`measureInDetail()`).
-- `_dto\StrengthRequirement`, `_dto\StrengthJudgement`, `_dto\StrengthAdviceItem`, and `_dto\GeneratedSecret`: Value objects describing strength requirements, safe judgement results, localized advice items, and generated secrets.
+- `_dto\StrengthRequirement`, `_dto\StrengthJudgment`, `_dto\StrengthAdviceItem`, and `_dto\GeneratedSecret`: Value objects describing strength requirements, safe judgment results, localized advice items, and generated secrets.
 - `_dto\Argon2idStorage`, `_dto\BcryptStorage`, `_dto\ScryptStorage`, `_dto\Pbkdf2Sha256Storage`, and `_dto\FastHashStorage`: Password-hashing cost descriptors implementing `_interface\PasswordStorage`.
 - `_enum\StrengthGate`, `_enum\StrengthAdvice`, and `_enum\Attacker`: Enums for strength bands, user-facing advice categories, and attacker hardware profiles.
 - `DataFileException`: Exception thrown when a bundled data file is missing, damaged, or fails bounds or checksum verification.

@@ -16,23 +16,19 @@ use function preg_match;
 use function round;
 
 /**
- * Letters of one script other than the Latin, which the package has no
- * list to read: "котик", "كلمةالسر", "パスワード". In the leaked list such
- * strings are words far more often than letters chosen at random, so a run
- * of them is priced as a word of that length in a language without a list:
- * the choice of script, and what the measured English words of the same
- * length cost at their median (PatternPriceFile::WORD_OF_LETTERS), with a
- * syllable of the Japanese kana counted as two letters and a Han character
- * or Hangul block as three. A run of such letters chosen at random is
- * priced lower than it should be; the measure takes the lower price, the
- * safe side, since it cannot tell the two apart.
+ * Handles runs of letters in non-Latin scripts for which this package has no
+ * word list (e.g., "котик", "كلمةالسر", "パスワード"). In leaked-password lists
+ * such strings are far more likely to be real words than random characters, so
+ * each run is priced as a word of equivalent length in an unlisted language: the
+ * cost of choosing the script plus the median measured cost of English words of
+ * that length (`PatternPriceFile::WORD_OF_LETTERS`), counting Japanese kana as
+ * two letters and Han/Hangul characters as three. Random runs in those scripts
+ * are therefore rated conservatively lower because the estimator cannot tell
+ * them apart from words.
  */
 final class OtherScriptPieceFinder
 {
-    /**
-     * The scripts read this way, each with how many Latin letters one of
-     * its characters counts as.
-     */
+    /** Supported scripts paired with how many Latin letters each character counts as. */
     private const array SCRIPTS = [
         'Cyrillic' => 1,
         'Greek' => 1,
@@ -49,7 +45,7 @@ final class OtherScriptPieceFinder
         'Hangul' => 3,
         'Han' => 3,
     ];
-    /** The longest word length priced. */
+    /** Maximum equivalent word length priced. */
     private const int LONGEST_PRICED = 24;
 
     /**

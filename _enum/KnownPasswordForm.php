@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** The form of a piece that was found among the leaked passwords. */
+/** Normalization form under which a piece matched the leaked-password list. */
 enum KnownPasswordForm
 {
     case AS_TYPED;
     case IN_LOWER_CASE;
-    /** In lower case with every look-alike read back as its letter. */
+    /** Lowercased with look-alike characters normalized back to their base letters. */
     case WITH_LOOK_ALIKES_UNDONE;
-    /** In lower case with the one separator between its words left out ("i love you" read as "iloveyou"). */
+    /** Lowercased with the single separator between words removed (for example, `"i love you"` matched `"iloveyou"`). */
     case WITH_SEPARATORS_REMOVED;
-    /** The whole string read backwards. */
+    /** Entire string reversed. */
     case REVERSED;
 }

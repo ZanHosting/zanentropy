@@ -7,7 +7,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 use InvalidArgumentException;
 use ZanHosting\ZanEntropy\_interface\PasswordStorage;
 
-/** A secret stored under bcrypt at a cost from 4 to 31: each step of cost doubles the work. */
+/** Secret stored using bcrypt at cost factor 4–31 (each increment doubles the work). */
 final readonly class BcryptStorage implements PasswordStorage
 {
     public function __construct(

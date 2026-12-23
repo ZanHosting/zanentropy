@@ -6,7 +6,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 
 use ZanHosting\ZanEntropy\_enum\StrengthGate;
 
-/** Where a gate starts for one storage and attacker, in bits. */
+/** Minimum entropy (in bits) required to pass a gate for a given storage and attacker model. */
 final readonly class GateThreshold
 {
     public function __construct(

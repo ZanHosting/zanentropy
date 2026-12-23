@@ -12,15 +12,15 @@ use const INF;
 use const M_LN2;
 
 /**
- * The arithmetic of costs in bits. A piece of b bits stands for 2^b
- * guesses, so costs add where guesses multiply.
+ * Arithmetic for guess costs measured in bits. A piece costing b bits
+ * represents 2^b guesses, so costs add where guess counts multiply.
  */
 final class BitArithmetic
 {
-    /** Euler's constant, for the harmonic number of a large count. */
+    /** Euler–Mascheroni constant, used to approximate large harmonic numbers. */
     private const float EULER_GAMMA = 0.5772156649;
 
-    /** log2 of the number of ways to choose `$chosen` of `$from`; infinite when there is none. */
+    /** Returns log2 of the binomial coefficient C(`$from`, `$chosen`), or INF if zero. */
     public static function log2Choose(int $from, int $chosen): float
     {
         if ($chosen < 0 || $chosen > $from) {
@@ -34,7 +34,7 @@ final class BitArithmetic
         return $bits;
     }
 
-    /** log2(2^a + 2^b): the bits of trying every guess of two kinds. */
+    /** Returns log2(2^a + 2^b): the cost in bits of trying both alternatives. */
     public static function log2SumOfPowers(float $a, float $b): float
     {
         if ($a < $b) {
@@ -44,10 +44,10 @@ final class BitArithmetic
     }
 
     /**
-     * What a piece that is not the largest adds for the attacker not
-     * knowing where the pieces divide: log2 of the harmonic number of its
-     * guesses. An attacker who tries pairs in order of the product of
-     * their guesses tries every other split of the same total first.
+     * Overhead added to each piece smaller than the largest to account for the
+     * attacker not knowing where pieces split: log2 of the harmonic number of
+     * its guess count. An attacker enumerating pairs by product cost tries all
+     * other splits of the same total first.
      */
     public static function splitBits(float $bits): float
     {
@@ -62,7 +62,7 @@ final class BitArithmetic
         return log(num: $harmonic, base: 2);
     }
 
-    /** The harmonic number of a count: 1 + 1/2 + ... + 1/count. */
+    /** Returns the harmonic number 1 + 1/2 + ... + 1/count. */
     private static function harmonic(float $count): float
     {
         if ($count < 50) {

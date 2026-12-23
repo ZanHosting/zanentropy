@@ -1,13 +1,13 @@
 <?php
 
 /*
- * Guesses a second by attacker and how the secret is stored (AttackRates reads
- * this file). Every figure is [value, basis, source, date, note]: the basis says
- * whether someone measured it, it was scaled from a measurement, or it is an
- * estimate; the source is a key of 'sources'; the date is the day the figure was
- * published or worked out. Fast hashes are looked up; bcrypt, PBKDF2, scrypt and
- * Argon2id are computed from the reference figures (GuessRate). Written from the
- * research of 2026-11-23 and our own measurement of 2026-11-24.
+ * Guesses per second by attacker profile and storage scheme (read by
+ * AttackRates). Each figure is [value, basis, source, date, note]: basis
+ * indicates whether it was measured, scaled from a measurement, or estimated;
+ * source references a key in 'sources'; date is when the figure was published
+ * or calculated. Fast hashes are looked up directly; bcrypt, PBKDF2, scrypt,
+ * and Argon2id scale from reference figures (GuessRate). Compiled from
+ * 2026-11-23 research and our 2026-11-24 benchmark.
  */
 
 declare(strict_types=1);
@@ -115,7 +115,7 @@ return [
             ],
         ],
         'server_8gpu' => [
-            'class' => 'server of eight data-centre GPUs',
+            'class' => 'server of eight data-center GPUs',
             'reference' => 'eight NVIDIA H200 in one HGX server',
             'year' => 2024,
             'devices' => 8,
@@ -139,8 +139,8 @@ return [
                 'scrypt_16384_8_1' => [80000.0, 'estimated', 'research', '2026-11-23', null],
             ],
         ],
-        'datacentre' => [
-            'class' => 'data centre of data-centre GPUs',
+        'datacenter' => [
+            'class' => 'data center of data-center GPUs',
             'reference' => '550,000 GPUs (xAI Colossus 2); H200 rates per GPU for the hashes it was measured on, B300 bandwidth for Argon2id',
             'year' => 2026,
             'devices' => 550000,

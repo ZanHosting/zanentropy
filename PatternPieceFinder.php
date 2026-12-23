@@ -577,7 +577,7 @@ final class PatternPieceFinder
     }
 
     /**
-     * Walks of 3 to 32 neighbouring keys on a QWERTY keyboard, priced by
+     * Detects walks of 3 to 32 neighboring keys on a QWERTY keyboard, priced by
      * their measured rank as whole passwords.
      *
      * @param list<string> $characters

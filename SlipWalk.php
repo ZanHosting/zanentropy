@@ -19,29 +19,29 @@ use function str_contains;
 use function strlen;
 
 /**
- * The walks after a slip from one start in a string: each follows the
- * typed letters through the words from where the slip left it, and the
- * cheapest word found for each stretch is kept (WordPieceFinder).
+ * Trie walks from a single start position after applying a typing slip,
+ * tracking the cheapest matching word for each spanned substring
+ * (`WordPieceFinder`).
  */
 final class SlipWalk
 {
-    /** The fewest letters typed for a word one slip away. */
+    /** Minimum typed letters required for a single-slip match. */
     public const int TYPED_LETTERS = 4;
-    /** The shortest word a slip is looked for in. */
+    /** Minimum dictionary word length checked for slips. */
     public const int WORD_LETTERS = 5;
-    /** A slip nobody measured: the dearest measured one. */
+    /** Fallback cost for unmeasured slips: matches the costliest measured slip. */
     private const float UNMEASURED_SLIP = 17.6;
 
-    /** @var array<int, CandidatePiece> The cheapest word found for each stretch from the start, by where it ends, in the order first found. */
+    /** @var array<int, CandidatePiece> Cheapest word matched from this start position, keyed by end index in discovery order. */
     public array $cheapest = [];
 
-    /** @var array<int, array{CapitalPattern, int, int}> The capitals of each stretch from the start, by where it ends. */
+    /** @var array<int, array{CapitalPattern, int, int}> Capitalization metadata for each substring starting here, keyed by end index. */
     private array $capitals = [];
 
     /**
      * @param list<string> $characters
-     * @param array<int, ?string> $lowered Each character in lower case when it is a letter, else null.
-     * @param array<string, list<array{int, string, int, string}>> $reached The words each walk reached, by the node it started from and the next letter typed, for every start of the string.
+     * @param array<int, ?string> $lowered Lowercase character when it is a letter, otherwise null.
+     * @param array<string, list<array{int, string, int, string}>> $reached Words reached from each walk, keyed by start node and next typed letter (shared across all starts).
      */
     public function __construct(
         private readonly OpenDataFiles $files,
@@ -53,13 +53,11 @@ final class SlipWalk
     ) {}
 
     /**
-     * The slips at the word's first letter, found from the words read
-     * backwards rather than by walking forwards from each of the 26
-     * letters a word could start with: the letter left out (one of a
-     * doubled letter, or another), replaced by the letter typed, or a
-     * letter put in before the word. `$suffixes` holds, for each place and
-     * each end after it, the reversed record of what was typed between, so
-     * the words that end with what was typed are that record's children.
+     * Finds slips at the first letter of a word using the reversed trie rather
+     * than trying all 26 starting letters forward: deleted first letter
+     * (doubled or non-doubled), substituted first letter, or inserted leading
+     * letter. `$suffixes` maps each start/end pair to the reversed trie record
+     * of what was typed between them, so candidate words are that node's children.
      *
      * @param array<int, array<int, array{string, int}>> $suffixes
      */
@@ -67,7 +65,7 @@ final class SlipWalk
     {
         $begin = $this->begin;
         $first = $this->lowered[$begin];
-        // The word's first letter left out: the word is a letter and then what was typed.
+        // Deleted first letter: the dictionary word is one letter followed by what was typed.
         foreach ($suffixes[$begin] ?? [] as $end => [$records, $at]) {
             if ($end - $begin < self::TYPED_LETTERS) {
                 continue;
@@ -90,7 +88,7 @@ final class SlipWalk
                 );
             }
         }
-        // The first letter replaced by the one typed, or a letter put in before the word.
+        // Substituted first letter, or an extra letter inserted before the word.
         foreach ($suffixes[$begin + 1] ?? [] as $end => [$records, $at]) {
             $typed = implode(
                 separator: '',
@@ -105,15 +103,15 @@ final class SlipWalk
                     if ($letter === $first) {
                         continue;
                     }
-                    $isNeighbour = str_contains(
-                        haystack: KeyboardLayout::NEIGHBOURING_LETTERS[$letter],
+                    $isNeighbor = str_contains(
+                        haystack: KeyboardLayout::NEIGHBORING_LETTERS[$letter],
                         needle: $first,
                     );
                     $this->keepFound(
                         word: $letter . $typed,
                         end: $end,
-                        slipKind: $isNeighbour
-                            ? SlipKind::NEIGHBOURING_KEY
+                        slipKind: $isNeighbor
+                            ? SlipKind::NEIGHBORING_KEY
                             : SlipKind::OTHER_LETTER,
                     );
                 }
@@ -133,8 +131,8 @@ final class SlipWalk
     }
 
     /**
-     * The letters a to z that, put before the string the reversed record
-     * at `$at` in `$records` spells backwards, make a word.
+     * Returns all letters `a`–`z` that form a valid word when prepended to the
+     * reversed string spelled by the record at `$at` in `$records`.
      *
      * @return list<string>
      */
@@ -173,7 +171,7 @@ final class SlipWalk
         return $letters;
     }
 
-    /** Keeps a word found by its spelling, priced from what the words file says of it. */
+    /** Records a matched word by spelling, priced from the dictionary file. */
     private function keepFound(string $word, int $end, SlipKind $slipKind): void
     {
         $record = $this->files->words->wordRecord(key: $word);
@@ -193,14 +191,13 @@ final class SlipWalk
     }
 
     /**
-     * Follows the typed letters from `$next` on, from the forward record
-     * at `$at` in `$records` (at `$node` in the file), which spells
-     * `$key`, after a slip of `$slipKind` where the word had `$slipAt`
-     * letters; keeps each word reached that is long enough and cheaper
-     * than any found before for its stretch. Where a walk from one node and
-     * letter goes is the same for every start that reaches it (a letter
-     * replaced at the first letter of one start is a letter left out at
-     * the first letter of the next), so it is followed once.
+     * Follows typed letters from `$next` onward starting at forward record `$at`
+     * in `$records` (file node `$node`, spelling `$key`) after slip `$slipKind`
+     * at letter position `$slipAt`, keeping each sufficiently long word that is
+     * cheaper than prior matches for its span. Because continuation from a given
+     * node and next letter is identical across starting positions (e.g., a
+     * substitution at position 0 of one start equals a deletion at position 0
+     * of the next), each continuation is traversed once and cached.
      */
     public function follow(
         string $records,
@@ -233,10 +230,9 @@ final class SlipWalk
     }
 
     /**
-     * The words of at least five letters reached by following the typed
-     * letters from `$next` on, from the forward record at `$at` in
-     * `$records`, which spells `$key`: each as where it ends, its record
-     * and the word.
+     * Returns words of at least five letters reached by following typed letters
+     * from `$next` onward starting at forward record `$at` in `$records`
+     * (spelling `$key`), each as `[endIndex, records, offset, word]`.
      *
      * @return list<array{int, string, int, string}>
      */
@@ -295,7 +291,7 @@ final class SlipWalk
         }
     }
 
-    /** Keeps the word whose forward record is at `$at` in `$records`, when it is the cheapest for its stretch. */
+    /** Records the word at forward record `$at` in `$records` if it is the cheapest match for its span. */
     private function keep(
         string $records,
         int $at,
@@ -335,9 +331,9 @@ final class SlipWalk
     }
 
     /**
-     * Keeps `$word`, found where `$end` is the first character after it,
-     * when it is the cheapest word for its stretch; the slip, the word's
-     * flags, cost and capital shares are what price it.
+     * Records `$word` (ending at exclusive index `$end`) if it is the cheapest
+     * match for its span, priced from its slip cost, dictionary flags, word
+     * cost, and capitalization shares.
      */
     private function keepWord(
         string $word,
@@ -364,7 +360,7 @@ final class SlipWalk
                     ? PlaceInWord::END
                     : PlaceInWord::INSIDE;
         }
-        // A doubled first or last letter left out was measured on one pair at most (once at -2.62 bits), so it is priced as another letter left out there.
+        // Deleting one of a doubled first or last letter had at most one measured pair (once at -2.62 bits), so price it like deleting any other letter at that position.
         $isThinlyMeasured =
             $slipKind === SlipKind::DOUBLED_LETTER_LEFT_OUT
             && $place !== PlaceInWord::INSIDE;

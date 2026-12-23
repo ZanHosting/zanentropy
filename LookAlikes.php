@@ -17,17 +17,16 @@ use function min;
 use function strtolower;
 
 /**
- * Digits and symbols people write for letters ("p4ssw0rd"), and what
- * writing them costs. The prices are measured rank shifts: how far down
- * the list of leaked passwords swapping every letter of a kind one way,
- * or only the first of several, moves common words. People swap look-
- * alikes far less often than cracking folklore says, so a kind costs 9 to
- * 14 bits; values near 19 are bounds, since such forms are mostly not in
- * the list at all.
+ * Digits and symbols commonly substituted for letters ("p4ssw0rd") and their
+ * measured cost. Prices are rank shifts on the leaked-password list: how far
+ * down the list replacing every occurrence of a letter with the same symbol,
+ * or only the first of several, moves common words. Leet substitutions occur
+ * far less often than cracking folklore suggests (9 to 14 bits per kind);
+ * values near 19 are lower bounds because those forms rarely appear at all.
  */
 final class LookAlikes
 {
-    /** @var array<int|string, list<string>> The letters each look-alike can stand for (a digit's key is an integer). */
+    /** @var array<int|string, list<string>> Letters each look-alike can represent (numeric digit keys are ints). */
     public const array LETTERS_FOR = [
         '4' => ['a'],
         '@' => ['a'],
@@ -51,7 +50,7 @@ final class LookAlikes
         '2' => ['z'],
     ];
 
-    /** @var array<string, int> How many look-alikes each letter has. */
+    /** @var array<string, int> Number of look-alike substitutions available for each letter. */
     public const array COUNT_FOR_LETTER = [
         'a' => 2,
         'b' => 2,
@@ -67,7 +66,7 @@ final class LookAlikes
         'z' => 1,
     ];
 
-    /** @var array<string, array<int|string, float>> Every letter of the kind swapped this way. */
+    /** @var array<string, array<int|string, float>> Measured shift when every occurrence of a letter uses this look-alike. */
     private const array EVERY_ONE_SWAPPED = [
         'a' => ['4' => 13.8, '@' => 14.3],
         'b' => ['8' => 15.8, '6' => 17.3],
@@ -83,7 +82,7 @@ final class LookAlikes
         'z' => ['2' => 14.6],
     ];
 
-    /** @var array<string, array<int|string, float>> Only the first of several such letters swapped. */
+    /** @var array<string, array<int|string, float>> Measured shift when only the first of several occurrences uses this look-alike. */
     private const array FIRST_ONE_SWAPPED = [
         'a' => ['4' => 15.0, '@' => 15.0],
         'b' => ['8' => 17.2, '6' => 18.5],
@@ -99,22 +98,22 @@ final class LookAlikes
         'z' => ['2' => 16.9],
     ];
 
-    /** A swap nobody measured: dearer than every measured one. */
+    /** Fallback cost for unmeasured substitutions: higher than every measured shift. */
     private const float UNMEASURED_SWAP = 19.5;
 
-    /** A second kind of letter swapped as well: two kinds measured 16.60 and every kind 16.68, against about 13.5 for the dearer one alone. */
+    /** Penalty when a second letter kind is also substituted: two kinds measured 16.60 and all kinds 16.68, versus ~13.5 for the costlier kind alone. */
     private const float MORE_KINDS_BITS = 3.0;
 
     /**
-     * The price of the look-alikes in `$typed`, read as the lower-case
-     * letters `$letters` (one for each typed character). For each kind of
-     * letter swapped: every one of it swapped one way costs its measured
-     * price; only some of them, or two different look-alikes, cost the
-     * first-only price, which ones, and a bit for each further look-alike.
-     * The dearest kind is charged, plus a little when more than one kind
-     * is swapped. An attacker can instead try every look-alike form of
-     * the word, one bit and log2(1 + look-alikes) a letter; the cheaper
-     * is charged.
+     * Calculates the look-alike substitution cost in `$typed` decoded as
+     * lowercase `$letters` (one per typed character). For each substituted
+     * letter kind: replacing every occurrence with the same look-alike charges
+     * its measured shift; partial replacement or mixing two look-alikes charges
+     * the first-only shift, which positions were swapped, and one bit per extra
+     * look-alike. Total cost is the costliest letter kind plus the multi-kind
+     * penalty when more than one kind is swapped, capped at the brute-force cost
+     * of trying every look-alike variant (1 bit + log2(1 + look-alikes) per
+     * letter).
      *
      * @param list<string> $typed
      * @param list<string> $letters
@@ -179,13 +178,12 @@ final class LookAlikes
     }
 
     /**
-     * Every look-alike in `$characters` read back as its letter, case
-     * kept: for one that can stand for two letters, the one `$choice`
-     * picks (0 the first, 1 the second), the same everywhere. Returns the
-     * characters, the price of the rule and how many were read back. When
-     * every letter of a kind was written the same way everywhere, the
-     * rule is "these kinds of letter were swapped", which an attacker who
-     * tries every rule reaches within 1 + Σ log2(1 + look-alikes) bits.
+     * Decodes every look-alike in `$characters` back to its underlying letter
+     * while preserving case. For ambiguous symbols (two candidate letters),
+     * `$choice` picks index 0 or 1 consistently everywhere. Returns the decoded
+     * characters, rule cost, and count decoded. When every occurrence of a
+     * letter kind maps the same way, the rule is simply "these kinds were
+     * swapped," costing at most 1 + sum(log2(1 + look-alikes)) bits.
      *
      * @param list<string> $characters
      * @param array<int|string, int> $choice
@@ -242,9 +240,9 @@ final class LookAlikes
     }
 
     /**
-     * `$characters` in lower case with every look-alike read back as the
-     * first letter it stands for, how many were read back, and their
-     * price.
+     * Lowercases `$characters` and decodes each look-alike to its primary
+     * candidate letter, returning the decoded string, replacement count, and
+     * substitution cost.
      *
      * @param list<string> $characters
      *

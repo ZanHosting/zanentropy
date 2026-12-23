@@ -59,7 +59,7 @@ final readonly class CandidatePiece
      * @param float $bitsPerCharacter What each of those characters costs, to two decimals.
      * @param bool $repeatsSeparator A symbol used again as a separator, which costs nothing.
      * @param int $passphraseListSize How many words the passphrase list has.
-     * @param ?PassphraseCapitals $passphraseCapitals How a passphrase's words are capitalised.
+     * @param ?PassphraseCapitals $passphraseCapitals How a passphrase's words are capitalized.
      * @param bool $inSequenceVocabulary A word read forwards that is one of the words whose pairs the word-pair file holds.
      * @param list<int> $wordBegins Where each word of a sequence of words begins.
      */

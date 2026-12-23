@@ -7,7 +7,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 use InvalidArgumentException;
 use ZanHosting\ZanEntropy\_interface\PasswordStorage;
 
-/** A secret stored under Argon2id with its memory in KiB, its passes and its lanes. */
+/** Secret stored using Argon2id with the specified memory (in KiB), passes, and parallelism lanes. */
 final readonly class Argon2idStorage implements PasswordStorage
 {
     public function __construct(

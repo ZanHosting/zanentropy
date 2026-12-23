@@ -7,7 +7,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 use InvalidArgumentException;
 use ZanHosting\ZanEntropy\_interface\PasswordStorage;
 
-/** A secret stored under PBKDF2 with HMAC-SHA256 and a number of iterations. */
+/** Secret stored using PBKDF2 with HMAC-SHA256 and the specified iteration count. */
 final readonly class Pbkdf2Sha256Storage implements PasswordStorage
 {
     public function __construct(

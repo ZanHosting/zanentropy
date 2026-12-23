@@ -9,22 +9,21 @@ use ZanHosting\ZanEntropy\_enum\StrengthAdvicePlaceholder;
 use ZanHosting\ZanLingo\_dto\LocalizedText;
 
 /**
- * One piece of advice about a judged string: which advice, and for the
- * advice that counts, how many. It says which kind of weakness a string
- * has, never where it is or what it costs, so it narrows the string no
- * further than the gate does.
+ * Single piece of feedback about a judged secret: the advice code and, for
+ * counted advice, its number. Reports categories of weakness without
+ * revealing positions or costs, avoiding information leaks beyond the gate.
  */
 final readonly class StrengthAdviceItem
 {
     /**
-     * @param ?int $count For ADD_WORDS and ADD_RANDOM_CHARACTERS how many to add; for USE_GENERATED_PASSPHRASE and USE_GENERATED_PASSPHRASE_WITH_NUMBER how many words the passphrase needs; for USE_GENERATED_PASSWORD how many characters the password needs.
+     * @param ?int $count Number of words or characters to add for ADD_WORDS and ADD_RANDOM_CHARACTERS; recommended word count for USE_GENERATED_PASSPHRASE and USE_GENERATED_PASSPHRASE_WITH_NUMBER; recommended character count for USE_GENERATED_PASSWORD.
      */
     public function __construct(
         public StrengthAdvice $advice,
         public ?int $count = null,
     ) {}
 
-    /** The sentence to show: its count picks the plural form, and its number bracket writes the count as the advice writes numbers. */
+    /** Formats the advice sentence, choosing the plural form from `$count` and filling its number placeholder. */
     public function text(): LocalizedText
     {
         $number = match ($this->advice) {

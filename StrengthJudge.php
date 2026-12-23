@@ -6,7 +6,7 @@ namespace ZanHosting\ZanEntropy;
 
 use ZanHosting\ZanEntropy\_dto\GateThreshold;
 use ZanHosting\ZanEntropy\_dto\StrengthAdviceItem;
-use ZanHosting\ZanEntropy\_dto\StrengthJudgement;
+use ZanHosting\ZanEntropy\_dto\StrengthJudgment;
 use ZanHosting\ZanEntropy\_dto\StrengthMeasurement;
 use ZanHosting\ZanEntropy\_dto\StrengthRequirement;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
@@ -23,17 +23,17 @@ use function max;
 use function min;
 
 /**
- * A string's bits against a use. The gates are lines in time and the
- * use's storage and attacker give a rate, which turns each line into
- * bits: a string's expected time is half its guesses at that rate, so a
- * gate starts at log2(2 x rate x seconds) bits.
+ * Evaluates a string's entropy against a target use case. Strength gates are
+ * defined in expected crack time; the storage scheme and attacker profile
+ * produce a guess rate that converts each time threshold into bits:
+ * log2(2 * rate * seconds), since expected time is half the keyspace.
  */
 final class StrengthJudge
 {
-    /** What a character is taken to cost when the last piece does not say, and the most the advice to add characters counts one at. */
+    /** Default per-character entropy assumed when the trailing piece does not specify one, and the cap used in character-count advice. */
     private const float DEFAULT_CHARACTER_BITS = 5.0;
 
-    /** The guesses a second of the use: the caller's own rate, or its attacker's against its storage. */
+    /** Returns guesses per second for the requirement: caller override if set, otherwise attacker rate against storage. */
     public static function guessesPerSecond(StrengthRequirement $requirement): float
     {
         return (
@@ -45,12 +45,12 @@ final class StrengthJudge
         );
     }
 
-    /** The bits a string needs to hold `$seconds`, expected, at `$guessesPerSecond`. */
+    /** Returns the bits required to resist `$guessesPerSecond` for `$seconds` expected time. */
     public static function bitsToHold(
         float $seconds,
         float $guessesPerSecond,
     ): float {
-        // Summed as logarithms, so a rate as large as a float holds gives a finite answer.
+        // Sum logarithms so even the largest finite float rate produces a finite result.
         return $seconds <= 0
             ? 0.0
             : 1.0
@@ -61,7 +61,7 @@ final class StrengthJudge
             );
     }
 
-    /** The expected seconds a string of `$bits` holds at `$guessesPerSecond`; infinite for a string too strong for a float to count. */
+    /** Returns expected seconds before guessing `$bits` at `$guessesPerSecond`, or INF if it overflows float. */
     public static function secondsToGuess(
         float $bits,
         float $guessesPerSecond,
@@ -69,7 +69,7 @@ final class StrengthJudge
         return (2 ** ($bits - 1)) / $guessesPerSecond;
     }
 
-    /** The bits where the use's gate starts. */
+    /** Returns the bit threshold where the requirement's gate begins. */
     public static function bitsRequired(StrengthRequirement $requirement): float
     {
         return self::bitsToHold(
@@ -79,7 +79,8 @@ final class StrengthJudge
     }
 
     /**
-     * Where each gate starts for the use's storage and attacker.
+     * Returns the bit threshold for each strength gate under the given storage
+     * scheme and attacker profile.
      *
      * @return list<GateThreshold>
      */
@@ -100,13 +101,13 @@ final class StrengthJudge
     }
 
     /**
-     * A measured string against a use: its gate, the time it holds,
-     * whether it meets the use's gate, and the advice, the verdict first.
+     * Evaluates a measured string against a requirement, returning its gate,
+     * expected crack time, pass/fail status, and user advice (verdict first).
      */
     public static function judge(
         StrengthMeasurement $measurement,
         StrengthRequirement $requirement,
-    ): StrengthJudgement {
+    ): StrengthJudgment {
         $rate = self::guessesPerSecond(requirement: $requirement);
         $required = self::bitsToHold(
             seconds: $requirement->gate->fromSeconds(),
@@ -122,7 +123,7 @@ final class StrengthJudge
                 ? StrengthAdvice::STRONG_ENOUGH
                 : StrengthAdvice::NOT_STRONG_ENOUGH,
         );
-        return new StrengthJudgement(
+        return new StrengthJudgment(
             gate: StrengthGate::holding(
                 seconds: $seconds,
             ),
@@ -143,14 +144,12 @@ final class StrengthJudge
     }
 
     /**
-     * For a string that falls short: what makes it weak, from its pieces,
-     * and what would help: more words for one of the recipe's
-     * passphrases, more characters for random characters, otherwise
-     * words picked at random (randomWordsOrCharacters()). One item for each kind of
-     * advice, however many pieces it is about, and none says where: the
-     * person who typed the string sees which kind of weakness it has, and
-     * nobody else learns more. A string that is strong enough is told only
-     * that, since a note that it is weak would contradict it.
+     * Builds advice for a weak string: identifies weakness categories from its
+     * pieces and recommends a fix (more words for recipe passphrases, more
+     * characters for random passwords, or randomly chosen words otherwise via
+     * `randomWordsOrCharacters()`). Emits each advice category at most once and
+     * never reveals positions, so users see why the string is weak without
+     * leaking searchable details. Strong strings receive only the pass verdict.
      *
      * @return list<StrengthAdviceItem>
      */
@@ -225,7 +224,7 @@ final class StrengthJudge
         }
         if ($onlyCharacters) {
             $last = $pieces[count(value: $pieces) - 1];
-            // Capped at the default, so the count holds whatever random characters the person adds; Latin ones added to CJK characters, priced at about 7.7 bits each, would otherwise fall short.
+            // Cap at the default so the recommendation holds regardless of which random characters the user adds (e.g., Latin characters added after CJK characters priced near 7.7 bits each, which would otherwise fall short).
             $perCharacter = min(
                 max(
                     1.0,
@@ -236,7 +235,7 @@ final class StrengthJudge
                 ),
                 self::DEFAULT_CHARACTER_BITS,
             );
-            // Random characters are read a few bits under their exact bits now and then, so the advice adds the generator's margin for them.
+            // Random characters occasionally score a few bits below exact entropy, so include the generator's safety margin.
             $items[] = new StrengthAdviceItem(
                 advice: StrengthAdvice::ADD_RANDOM_CHARACTERS,
                 count: (int)ceil(
@@ -259,16 +258,14 @@ final class StrengthJudge
     }
 
     /**
-     * What would help a string a person made up that is not only random
-     * characters, sized for the use's gate with the advice's margin. When
-     * the person can see they typed at least as many words as the
-     * generator needs without a number (`$wordsSeen`), the same number
-     * picked at random would pass, so that is what it says. Otherwise the
-     * generator's smallest passphrase, with its number when it needs one,
-     * and never fewer words than any reading of the string finds
-     * (`$mostWordsRead`): as many words as that and no number then pass,
-     * since that is at least the words needed without a number. Where no
-     * passphrase of up to ten words is enough, a random password.
+     * Chooses advice for a user-composed string that is not purely random
+     * characters, sized to meet the requirement's gate plus the safety margin.
+     * If the user already typed at least as many visible words as the generator
+     * needs without a number (`$wordsSeen`), recommend that same number picked
+     * randomly. Otherwise recommend the generator's smallest passphrase (adding
+     * a number when needed), never using fewer words than any reading found
+     * (`$mostWordsRead`). If no passphrase up to ten words suffices, recommend
+     * a random password.
      */
     private static function randomWordsOrCharacters(
         float $bitsRequired,
@@ -287,7 +284,7 @@ final class StrengthJudge
                 ),
             );
         }
-        // Ten words picked at random and no number fall short only where ten and a number just pass; eleven, with more bits a word than the number gives, then pass.
+        // Ten random words without a number only fall short where ten plus a number just pass; eleven random words then pass because a word adds more entropy than the number.
         $wordsNeededAlone = $bits <= PassphraseRecipe::bits(
             listSize: PassphraseWordFile::count(),
             words: PassphraseRecipe::MOST_WORDS,

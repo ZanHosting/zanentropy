@@ -11,10 +11,9 @@ use ZanHosting\ZanLingo\_enum\LocalizedStringPart;
 use ZanHosting\ZanLingo\_interface\LocalizedString;
 
 /**
- * The five gates of strength, fixed lines in how long a string is
- * expected to hold against an attacker, the same for every use: what a use
- * changes is the storage and the attacker, which turn each line into bits.
- * Each gate's text is the name a person sees beside the time.
+ * Five fixed strength gates defined by expected resistance time against an
+ * attacker (converted to bit thresholds by storage and attacker model). Each
+ * case's localized text labels the gate alongside its time horizon.
  */
 #[PackageTexts(ZanEntropy::class), Parts([LocalizedStringPart::TEXT])]
 enum StrengthGate implements LocalizedString
@@ -33,7 +32,7 @@ enum StrengthGate implements LocalizedString
     private const float DAY = 86400.0;
     private const float YEAR = 365.25 * self::DAY;
 
-    /** The expected time, in seconds, from which a string is in this gate. */
+    /** Minimum resistance time (in seconds) required to enter this gate. */
     public function fromSeconds(): float
     {
         return match ($this) {
@@ -45,7 +44,7 @@ enum StrengthGate implements LocalizedString
         };
     }
 
-    /** The gate of a string expected to hold `$seconds`. */
+    /** Returns the highest gate reached by a secret expected to hold for `$seconds`. */
     public static function holding(float $seconds): self
     {
         $gate = self::DO_NOT_USE;

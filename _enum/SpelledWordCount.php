@@ -11,11 +11,10 @@ use ZanHosting\ZanLingo\_enum\LocalizedStringPart;
 use ZanHosting\ZanLingo\_interface\LocalizedString;
 
 /**
- * A number of words from two to ten, written as a word in the advice
- * (StrengthAdvicePlaceholder::NUMBER_OF_WORDS), in the form the
- * number takes beside the word for words, such as Portuguese "duas palavras".
- * One is never written with it: a counted text's form for one has
- * its own words. Above ten the advice writes digits.
+ * Numbers 2 through 10 spelled out for `StrengthAdvicePlaceholder::NUMBER_OF_WORDS`
+ * using the grammatical form that agrees with the word for "words" (for
+ * example, Portuguese "duas palavras"). One is never written here, because
+ * the text's singular form has its own wording; counts above 10 use digits.
  */
 #[PackageTexts(ZanEntropy::class), Parts([LocalizedStringPart::TEXT])]
 enum SpelledWordCount: int implements LocalizedString

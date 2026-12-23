@@ -7,11 +7,10 @@ namespace ZanHosting\ZanEntropy;
 use RuntimeException;
 
 /**
- * A data file is missing, cut short or damaged: its header does not fit
- * its size, an offset or a length in it points outside it, or its
- * checksum does not match. The measure stops rather than give a number
- * from a damaged file; the caller decides what to show, for example by
- * measuring again without a larger leaked-password file. The message
- * names the file, never what was being measured.
+ * Thrown when a data file is missing, truncated, or corrupted (header mismatch,
+ * out-of-bounds offset or length, or checksum failure). Measurement stops rather
+ * than returning results from a damaged file; callers decide how to handle it
+ * (for example, retrying without an optional larger leaked-password file).
+ * Messages name the file, never the secret being measured.
  */
 final class DataFileException extends RuntimeException {}

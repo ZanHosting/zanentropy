@@ -1,6 +1,6 @@
 {
   "name": "zanhosting/zanentropy",
-  "description": "Password strength for PHP: how long a password would last against real attackers, with advice and a passphrase generator.",
+  "description": "Estimates password strength for PHP against your storage scheme and attacker model, explains weaknesses, and generates passwords and passphrases of an exact strength.",
   "homepage": "https://zanhosting.com/",
   "type": "library",
   "license": "Apache-2.0",

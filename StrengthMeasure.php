@@ -27,39 +27,37 @@ use function round;
 use function trim;
 
 /**
- * How hard a string is to guess, and why. A string is as strong as the
- * cheapest description of it an attacker could try: the measure finds the
- * cheapest it can among the pieces people build strings from and the
- * generator's own recipe, and its pieces are the reasons. Nothing about a
- * string is kept after it is measured.
+ * Estimates how hard a string is to guess and why. A string is only as strong
+ * as the cheapest attacker description across human composition patterns and
+ * the generator's password and passphrase recipes, and the winning pieces
+ * explain why. Nothing about the input string is retained after measurement.
  */
 final readonly class StrengthMeasure
 {
     /**
-     * The longest stretch measured. A longer string is measured on its
-     * first this many characters and given their bits: the start of a
-     * string is never harder to guess than the whole, so this never rates
-     * a string stronger than it is, and the work is bounded whatever the
-     * caller allows. 128 characters is about twenty words.
+     * Maximum prefix length measured. Longer strings are scored on their first
+     * 128 characters only: a prefix is never harder to guess than the full
+     * string, so this never overestimates strength while keeping work bounded.
+     * 128 characters is roughly twenty words.
      */
     public const int LONGEST_MEASURED = 128;
-    /** The attacker does not know whether a string came from the recipe or from a person, so each gets half the effort. */
+    /** Attackers split effort evenly between the generator recipe and human-composed strings (+1 bit). */
     private const float FAMILY_BITS = 1.0;
-    /** The shortest word of the caller's that is looked for. */
+    /** Minimum length of caller-supplied context words considered during matching. */
     private const int SHORTEST_CONTEXT_WORD = 3;
 
     /**
-     * @param string $knownPasswordFile The leaked passwords to look in: the package's top million, or a larger file of the same format.
+     * @param string $knownPasswordFile Path to the leaked-password file (bundled top million, or a larger file in the same format).
      */
     public function __construct(
         private string $knownPasswordFile = KnownPasswordFile::FILE,
     ) {}
 
     /**
-     * The strength of `$text` and its pieces. `$contextWords` are words an
-     * attacker of this site tries first: the site's name, the person's
-     * name, the parts of their address; each costs log2 of how many there
-     * are.
+     * Measures the strength of `$text` and returns its explaining pieces.
+     * `$contextWords` are words an attacker targeting this site tries first
+     * (site name, user name, email/address parts); each costs log2 of the
+     * context word count.
      *
      * @param list<string> $contextWords
      */
@@ -167,10 +165,10 @@ final readonly class StrengthMeasure
     }
 
     /**
-     * The words a person sees in `$text`: the parts between spaces and the
-     * recipe's separators that have two letters or more. A phrase typed
-     * with spaces counts every word. "m41nt4!n!" counts one, because "!"
-     * is one of the recipe's separators and "n" has only one letter.
+     * Counts the words a user sees in `$text`: segments separated by spaces or
+     * recipe separators that contain at least two letters. Space-separated
+     * phrases count every word; `"m41nt4!n!"` counts one because `"!"` is a
+     * recipe separator and `"n"` has only one letter.
      */
     private static function wordsSeparatedIn(#[SensitiveParameter] string $text): int
     {
@@ -187,7 +185,7 @@ final readonly class StrengthMeasure
         return $words;
     }
 
-    /** Whether `$text` has a space or one of the recipe's separators anywhere in it. */
+    /** Returns true if `$text` contains a space or any recipe separator. */
     private static function hasSeparator(#[SensitiveParameter] string $text): bool
     {
         return (
@@ -198,7 +196,7 @@ final readonly class StrengthMeasure
         );
     }
 
-    /** A regular expression class of a space or one of the recipe's separators. */
+    /** Builds a regex character class matching a space or any recipe separator. */
     private static function separatorClass(): string
     {
         return (
@@ -212,10 +210,10 @@ final readonly class StrengthMeasure
     }
 
     /**
-     * The words a description reads: one for each word, name or word of
-     * another script, the phrase's own count for words people put
-     * together, and one for each of the recipe's words, which finds the
-     * words of a phrase typed with nothing between them.
+     * Counts the words identified by a description: one per dictionary word,
+     * name, or non-Latin word; the phrase's own word count for multi-word
+     * sequences; and one per recipe word (so unseparated passphrases are
+     * counted properly).
      *
      * @param list<CandidatePiece> $pieces
      */

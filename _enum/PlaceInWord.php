@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Where in a word a slip falls. The value is how the measured prices name it. */
+/** Position of a spelling slip inside a word. Enum values match the measured price table keys. */
 enum PlaceInWord: string
 {
     case START = 'start';

@@ -31,7 +31,7 @@ use function round;
  * string is built: like the strength itself, a measurement is derived
  * from a secret and is not logged.
  * Sensitive, as the measurement it belongs to (StrengthMeasurement):
- * putting it into JSON or serialising it throws, and var_dump() and
+ * encoding it as JSON or serializing it throws, and var_dump() and
  * print_r() show nothing of it.
  */
 final readonly class MeasuredPiece implements JsonSerializable
@@ -61,7 +61,7 @@ final readonly class MeasuredPiece implements JsonSerializable
      * @param ?BruteForceAlphabet $alphabet The first alphabet that has all of those characters.
      * @param bool $repeatsSeparator A symbol used again as a separator, which costs nothing.
      * @param int $passphraseListSize How many words the passphrase list has.
-     * @param ?PassphraseCapitals $passphraseCapitals How a passphrase's words are capitalised.
+     * @param ?PassphraseCapitals $passphraseCapitals How a passphrase's words are capitalized.
      */
     public function __construct(
         public int $begin,
@@ -136,11 +136,11 @@ final readonly class MeasuredPiece implements JsonSerializable
         );
     }
 
-    /** A measurement is never serialised, so it cannot reach a cache, a queue or a file by accident. */
+    /** Refuses serialization, so a measurement can't reach a cache, queue, or file by accident. */
     public function __serialize(): never
     {
         throw new LogicException(
-            message: 'ZanEntropy: a detailed measurement narrows the password it was taken from and is never serialised',
+            message: 'ZanEntropy: a detailed measurement narrows the password it was taken from and is never serialized',
         );
     }
 
@@ -148,12 +148,12 @@ final readonly class MeasuredPiece implements JsonSerializable
     public function __unserialize(array $data): never
     {
         throw new LogicException(
-            message: 'ZanEntropy: a detailed measurement is never unserialised',
+            message: 'ZanEntropy: a detailed measurement is never unserialized',
         );
     }
 
     /**
-     * What var_dump() and print_r() show: nothing of the measurement.
+     * Returns empty debug info so `var_dump()` and `print_r()` reveal nothing about the measurement.
      *
      * @return array<string, string>
      */

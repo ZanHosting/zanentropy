@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace ZanHosting\ZanEntropy;
 
 /**
- * The data files one measuring reads, open for that measuring alone: the
- * large ones are read in place and the small ones whole, and closing them
- * lets go of everything read, so a worker keeps nothing between strings.
+ * Holds the data files opened for a single measurement. Large files are read
+ * in place and small files are loaded whole; closing releases all state so
+ * workers retain nothing between passwords.
  */
 final readonly class OpenDataFiles
 {
@@ -21,7 +21,7 @@ final readonly class OpenDataFiles
         public bool $knownPasswordFileIsLarger,
     ) {}
 
-    /** Every file, with the known passwords from `$knownPasswordFile`. */
+    /** Opens all required data files, using `$knownPasswordFile` for leaked-password lookups. */
     public static function open(string $knownPasswordFile): self
     {
         return new self(

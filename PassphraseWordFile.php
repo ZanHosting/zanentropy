@@ -8,26 +8,25 @@ use function ord;
 use function rtrim;
 
 /**
- * The words the generator draws passphrases from, read in place: 8,192
- * plain English words of 3 to 8 letters, picked from the top of the
- * measuring list by rule and screened by reading (no names, old forms,
- * plurals of a word kept, words that offend, or two words that differ
- * only by letters that look alike when typed, such as "cl" and "d").
- * The file, format "ZEPW" version 1: "ZEPW", version u16, letters a word
- * has room for u8 (8), reserved u8, words u32; then each word padded with
- * spaces to 8 letters, so the n-th word starts at 12 + 8 n and a draw
- * reads 8 bytes; then the checksum (DataFile). scripts/zanentropy-data.php
- * builds the file from the list as text.
+ * Random-access word list for generated passphrases: 8,192 plain English words
+ * of 3 to 8 letters, selected from the top of the measuring list and manually
+ * screened (no names, archaic forms, duplicate plurals, offensive words, or
+ * look-alike pairs such as "cl" and "d").
+ *
+ * File format ("ZEPW" version 1): "ZEPW", version u16, word byte width u8 (8),
+ * reserved u8, word count u32; followed by each word space-padded to 8 bytes
+ * (so the n-th word starts at offset 12 + 8*n and reads 8 bytes), then the
+ * 16-byte checksum (DataFile). Built by `scripts/zanentropy-data.php`.
  */
 final class PassphraseWordFile
 {
     public const string FILE = __DIR__ . '/data/en-passphrase-words.bin';
     public const int VERSION = 1;
-    /** The letters a word has room for. */
+    /** Fixed byte width allocated per word. */
     public const int WORD_BYTES = 8;
     public const int HEADER_BYTES = 12;
 
-    /** How many words the list has. */
+    /** Total number of words in the list. */
     public readonly int $words;
 
     private function __construct(private DataFile $file, string $header)
@@ -46,7 +45,7 @@ final class PassphraseWordFile
         }
     }
 
-    /** How many words the list has, from its header. */
+    /** Returns the number of words recorded in the file header. */
     public static function count(): int
     {
         $list = self::open();
@@ -55,7 +54,7 @@ final class PassphraseWordFile
         return $words;
     }
 
-    /** The file, open for one making. */
+    /** Opens the word list file for a single generation call. */
     public static function open(): self
     {
         [$file, $header] = DataFile::open(
@@ -72,13 +71,13 @@ final class PassphraseWordFile
         $this->file->close();
     }
 
-    /** Whether the file's checksum matches its bytes. */
+    /** Returns true if the file's checksum matches its contents. */
     public function checksumMatches(): bool
     {
         return $this->file->checksumMatches();
     }
 
-    /** The word at `$index`, the first 0. */
+    /** Returns the word at zero-based `$index`. */
     public function word(int $index): string
     {
         if ($index < 0 || $index >= $this->words) {

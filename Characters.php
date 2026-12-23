@@ -10,16 +10,14 @@ use function str_split;
 use const PREG_SPLIT_DELIM_CAPTURE;
 use const PREG_SPLIT_NO_EMPTY;
 
-/** The characters of a string as the measure counts them. */
+/** Splits strings into grapheme characters as counted by the entropy estimator. */
 final class Characters
 {
     /**
-     * The characters of `$text`: each a grapheme, what a person sees as one
-     * character, so that a letter with a combining accent is one character
-     * as a precomposed one is. A string that is not valid UTF-8 is taken
-     * byte by byte, each byte one character that no word, name or pattern
-     * explains: that rates it low, the safe side, and nothing in it is
-     * guessed at.
+     * Splits `$text` into graphemes (user-perceived characters), so a letter
+     * with a combining accent counts as one character just like a precomposed
+     * one. Invalid UTF-8 falls back byte-by-byte, treating each byte as an
+     * unexplained character (the conservative side) without guessing.
      *
      * @return list<string>
      */

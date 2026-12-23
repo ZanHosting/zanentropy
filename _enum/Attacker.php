@@ -22,10 +22,10 @@ enum Attacker: string
     case MID_RANGE_GAMING_GPU = 'gpu_mid';
     /** The top consumer graphics card: an NVIDIA RTX 5090 (2025). */
     case TOP_CONSUMER_GPU = 'gpu_top';
-    /** One server of eight data-centre graphics cards: eight NVIDIA H200 (2024). */
-    case SERVER_OF_EIGHT_DATA_CENTRE_GPUS = 'server_8gpu';
-    /** A data centre of 550,000 data-centre graphics cards (2026). */
-    case DATA_CENTRE_OF_GPUS = 'datacentre';
+    /** A server with eight data-center GPUs: eight NVIDIA H200 (2024). */
+    case SERVER_OF_EIGHT_DATA_CENTER_GPUS = 'server_8gpu';
+    /** A data center of 550,000 data-center GPUs (2026). */
+    case DATA_CENTER_OF_GPUS = 'datacenter';
 
     /** Whether the attacker guesses through a sign-in page rather than at a stolen table. */
     public function guessesThroughSignIn(): bool

@@ -2,19 +2,19 @@
 <?php
 
 /**
- * The command of the zanentropy package: its data files, checked where they
- * are installed.
+ * CLI tool for verifying zanentropy's installed data files.
  *
  *     vendor/bin/zanentropy check [<larger known-password file>]
- *         every data file opened and its checksum checked, as at a deploy;
- *         exits with 1 and prints each problem when any file fails
+ *         Verifies every bundled data file (and an optional larger known-password
+ *         file) against its checksum, such as during a deploy. Exits with code 1
+ *         and prints each failure if any check fails.
  *     vendor/bin/zanentropy verify <larger known-password file>
- *         a file too large to read through at each worker's first open,
- *         read through once where it is installed; when its checksum
- *         matches, writes the stamp beside it that workers check it by,
- *         and exits with 1 when it does not
+ *         Verifies a larger known-password file once where it is installed and
+ *         writes a `.verified` stamp file beside it so worker processes do not
+ *         have to hash the entire file on first open. Exits with code 1 if the
+ *         checksum does not match.
  *
- * Building the data files is not in the package.
+ * Data file generation is not included in the published package.
  */
 
 declare(strict_types=1);
@@ -61,7 +61,7 @@ if ($action === 'check' && count(value: $arguments) <= 3) {
         largerKnownPasswordFile: $arguments[2] ?? null,
     )->checkDataFiles();
     if (!isset($arguments[2])) {
-        // Without a larger file named, that one is not a problem.
+        // Ignore the missing-large-file notice when no external file was specified.
         $problems = array_values(
             array: array_filter(
                 array: $problems,

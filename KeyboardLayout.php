@@ -8,11 +8,10 @@ use function abs;
 use function strlen;
 
 /**
- * Where the keys of a US QWERTY keyboard sit, for walks along neighbouring
- * keys and for a letter typed with the key next to it. A key's place is
- * its row and its distance from the row's left edge in key widths (the
- * rows start 0, 1.5, 1.75 and 2.25 keys in); a key in the next row is a
- * neighbour when it is within three quarters of a key.
+ * US QWERTY key coordinates used to detect walks along neighboring keys and
+ * adjacent-key typos. Each key's position is its row and horizontal offset in
+ * key widths (rows start at 0, 1.5, 1.75, and 2.25 keys); a key in an adjacent
+ * row counts as a neighbor if it lies within 0.75 key widths.
  */
 final class KeyboardLayout
 {
@@ -34,7 +33,7 @@ final class KeyboardLayout
      *
      * @var array<string, string>
      */
-    public const array NEIGHBOURING_LETTERS = [
+    public const array NEIGHBORING_LETTERS = [
         'a' => 'qwsz',
         'b' => 'ghvn',
         'c' => 'dfxv',
@@ -81,9 +80,8 @@ final class KeyboardLayout
     }
 
     /**
-     * The direction from one key to the next, 0 to 5 (right, left, up
-     * right, up left, down right, down left), or -1 when they are not
-     * neighbours.
+     * Direction from one key to the next, 0 to 5 (right, left, up-right,
+     * up-left, down-right, down-left), or -1 if they are not neighbors.
      *
      * @param array{int, float, bool} $from
      * @param array{int, float, bool} $to

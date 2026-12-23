@@ -19,21 +19,21 @@ use ZanHosting\ZanEntropy\_enum\GuessRateMethod;
 use ZanHosting\ZanEntropy\_interface\PasswordStorage;
 
 /**
- * How many guesses a second an attacker makes against a storage. A fast
- * hash's rate is looked up; a slow hash's is worked out from its own
- * parameters and the attacker's reference figure: bcrypt halves with each
- * step of cost, PBKDF2 falls in proportion to its iterations, scrypt with
- * N to the power 1.4 and with r and p, and Argon2id on a graphics card is
- * bounded by memory bandwidth, about 0.907 x bandwidth / ((3 passes - 1)
- * x memory). Lanes are left out: on a card the memory traffic is the same.
+ * Calculates how many guesses per second an attacker can make against a given
+ * password storage scheme. Fast-hash rates are looked up directly; slow-hash
+ * rates scale from reference figures: bcrypt halves per cost increment, PBKDF2
+ * scales inversely with iterations, scrypt scales inversely with N^1.4 * r * p,
+ * and Argon2id on GPUs is memory-bandwidth bound at roughly
+ * 0.907 * bandwidth / ((3 * passes - 1) * memory). Parallelism lanes are
+ * omitted because total GPU memory traffic is unchanged.
  */
 final class GuessRateCalculator
 {
-    /** The memory and passes of the Argon2id rate measured on the laptop. */
+    /** Memory and pass count for the reference Argon2id laptop benchmark. */
     private const int MEASURED_ARGON2ID_MEMORY_KIB = 65536;
     private const int MEASURED_ARGON2ID_PASSES = 4;
 
-    /** The rate `$attacker` guesses at against `$storage`; a sign-in attacker needs none. */
+    /** Returns guesses per second for `$attacker` against `$storage` (sign-in attackers ignore storage). */
     public static function rate(
         ?PasswordStorage $storage,
         Attacker $attacker,

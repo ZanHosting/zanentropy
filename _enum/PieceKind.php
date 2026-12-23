@@ -48,13 +48,13 @@ enum PieceKind
     case CAPITAL_AT_EACH_WORD;
     /** Every look-alike in the string read back as its letter at once, priced as one rule. */
     case LOOK_ALIKES_UNDONE;
-    /** A word of the generator's passphrase list, in a string made by its recipe. */
+    /** A passphrase word from the generator's word list, matched by its recipe. */
     case PASSPHRASE_WORD;
     /** The number 0 to 99 the recipe adds to one of the words. */
     case PASSPHRASE_NUMBER;
     /** The one symbol the recipe joins the words with. */
     case PASSPHRASE_SEPARATOR;
-    /** How the recipe's words are capitalised, which is the caller's setting and costs nothing. */
+    /** Capitalization style of the recipe's words (public caller setting, adds zero entropy). */
     case PASSPHRASE_CAPITALS;
     /** The guesses an attacker spends first on the recipe's smaller variants (fewer words, no number, no separator). */
     case SMALLER_RECIPES_TRIED_FIRST;

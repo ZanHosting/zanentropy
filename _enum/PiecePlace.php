@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Where in the string a symbol or a number stands, which decides its measured price. */
+/** Position of a symbol or digit run within the secret, which determines its measured price. */
 enum PiecePlace
 {
     case START;
     case END;
-    /** Between two other pieces, such as a separator. */
+    /** Positioned between two other pieces (for example, a separator). */
     case BETWEEN;
 }

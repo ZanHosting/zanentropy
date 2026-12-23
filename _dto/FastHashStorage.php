@@ -7,7 +7,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 use ZanHosting\ZanEntropy\_enum\FastHash;
 use ZanHosting\ZanEntropy\_interface\PasswordStorage;
 
-/** A secret stored under a fast hash with no parameters (or under none, priced as the fastest an attacker would try). */
+/** Secret stored using an unparameterized fast hash (or plaintext, priced as the fastest attack option). */
 final readonly class FastHashStorage implements PasswordStorage
 {
     public function __construct(

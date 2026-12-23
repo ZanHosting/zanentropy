@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Which order of the words gives a word its cost: the cheaper of the two an attacker may try. */
+/** Wordlist ordering that produced a word's cost (the cheaper of the two attacker orders is kept). */
 enum WordCostSource
 {
-    /** Its place among words ordered by how often each was a whole leaked password. */
+    /** Ranked by frequency as a full leaked password. */
     case PASSWORD_USE;
-    /** Its place among words ordered by how often books use it, or names by the census. */
+    /** Ranked by frequency in books (for words) or census data (for names). */
     case BOOKS_OR_CENSUS;
 }

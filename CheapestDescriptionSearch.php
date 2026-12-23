@@ -37,60 +37,59 @@ use const ARRAY_FILTER_USE_KEY;
 use const INF;
 
 /**
- * The cheapest description of a string a person composed: the pieces an
- * attacker would build it from, and what trying them in that order
- * costs. Every piece found is an edge from where it begins to where it
- * ends; one pass over the string keeps, at each position, the cheapest
- * way to reach it, remembering the last separator (a separator used again
- * is free) and whether the last piece was a word (a word after a word
- * pays for the join). Runs of characters nothing else explains are edges
- * too, so the pass itself finds when one run is cheaper than the pieces
- * it covers. The pass drops a partial path that, with the least the rest
- * could cost, already costs more than a complete one, which leaves the
- * answer as it is and makes long strings quick. Everything it reads or
- * works out is for the one string and is let go with it.
+ * Finds the lowest-cost attacker description of a user-composed string: the
+ * pieces an attacker would assemble it from and the cost of trying them in
+ * that order. Each candidate piece is an edge from its start position to its
+ * end position; a single pass records, at each position, the cheapest path to
+ * reach it while tracking the last remembered separator (reusing a separator
+ * is free) and whether the previous piece was a word (consecutive words pay a
+ * join cost). Unexplained character runs are edges as well, so the search
+ * automatically chooses a single run when it is cheaper than smaller pieces.
+ * Partial paths whose cost plus a lower bound for the remainder already exceed
+ * a known complete path are pruned, preserving exactness while keeping long
+ * strings fast. All cached state belongs to a single string and is discarded
+ * afterward.
  */
 final class CheapestDescriptionSearch
 {
-    /** Each piece after the first pays for which kind comes next. */
+    /** Each piece after the first pays a kind-transition cost. */
     public const float KIND_BITS = 1.0;
-    /** Two words joined: measured at least 12.88 bits over the product of their ranks, less the 2.59 the split already charges. */
+    /** Concatenating two words: measured at least 12.88 bits over the product of their ranks, minus the 2.59 split cost already charged. */
     private const float WORD_JOIN_BITS = 10.3;
-    /** Choosing one power-of-two tier of the words, log2(18). */
+    /** Cost of selecting one power-of-two word tier, log2(18). */
     private const float TIER_CHOICE_BITS = 4.17;
-    /** A separator inside the tier of words: an attacker who joins words tries about ten. */
+    /** Separators considered inside the word-tier model: attackers joining words try roughly ten. */
     private const float TIER_SEPARATOR_CHOICES = 10.0;
-    /** How much less a capital first costs when an ending follows: 5.05 less the mean of 1.05 (Word!) and 3.30 (Word1). */
+    /** Discount on capital-first when followed by a measured ending: 5.05 minus the mean of 1.05 (Word!) and 3.30 (Word1). */
     private const float CAPITAL_WITH_ENDING_DISCOUNT = 2.85;
-    /** The median measured price of a value of 1 to 4 digits at the end; rarer values are mostly unlisted, so theirs is only a bound. */
+    /** Median measured cost of a 1- to 4-digit trailing number; rarer values are mostly unlisted, so theirs is only a lower bound. */
     private const array DIGITS_MEDIAN_SHIFT = [
         1 => 9.3,
         2 => 10.9,
         3 => 17.4,
         4 => 18.8,
     ];
-    /** The median measured price of a year 1950 to 2025 at the end of a word. */
+    /** Median measured cost of a trailing year (1950 to 2025) after a word. */
     private const float YEAR_MEDIAN_SHIFT = 12.3;
-    /** Symbols in the order people add them to the end of a word, commonest first (measured). */
+    /** Trailing symbols ordered by how often people append them to a word, most common first (measured). */
     private const string SYMBOLS_BY_POPULARITY = "!.@*_-$?#:+,&%'~)/=` \\>(^}];|\"<[{";
     /**
-     * The longest run of characters priced as one. Every run up to this
-     * length is a candidate, so the search itself finds when one long run
-     * is cheaper than its pieces. A stretch longer than this that nothing
-     * else explains is priced as two runs or more, which adds a split term
-     * and a junction for each (at most 18 bits over 19,174 strings, all
-     * of them already over 450 bits); half the measured length halves the
-     * runs a string of 128 characters has.
+     * Maximum unexplained character-run length priced as a single piece. Every
+     * run up to this length is evaluated so the search picks one long run when
+     * cheaper than splitting. Longer unexplained stretches are priced as two or
+     * more runs, adding a split term and junction for each (at most 18 bits
+     * across 19,174 strings, all already above 450 bits); halving the measured
+     * length halves the candidate runs in a 128-character string.
      */
     private const int LONGEST_CHARACTER_RUN = 64;
-    /** Runs of up to this many characters are pieces, which may be priced where they stand; longer runs are kept as numbers. */
+    /** Runs up to this length are materialized as pieces (so they can receive positional pricing); longer runs are stored as numeric costs only. */
     private const int SHORT_RUN = 4;
     private const int LONGEST_REPEATED_BLOCK = 32;
-    /** The most symbols after a number at the end that were measured as one ending ("!@#$"). */
+    /** Maximum trailing symbols after a number measured as a single ending ("!@#$"). */
     private const int LONGEST_SYMBOL_TAIL = 4;
-    /** Separators the search remembers, the commonest used twice or more. */
+    /** Separators tracked by the search: the most common symbols appearing at least twice. */
     private const int MOST_REMEMBERED_SEPARATORS = 4;
-    /** What the last piece was: an ordinary piece, a word, a measured piece, or nothing yet; in the tier, a word of the tier. */
+    /** Previous piece kind: ordinary, word, measured, or none yet (in tier mode, a word from the tier). */
     private const int AFTER_ORDINARY = 0;
     private const int AFTER_WORD = 1;
     private const int AFTER_MEASURED = 2;
@@ -98,31 +97,31 @@ final class CheapestDescriptionSearch
     private const int AFTER_TIER_WORD = 4;
     private const int LAST_KINDS = 5;
 
-    /** How deep the repeats of repeats go. */
+    /** Current recursion depth for nested repeated blocks. */
     private int $depth = 0;
 
-    /** @var array<int, array<int, float>> The bits of m characters from each alphabet, for the string under way. */
+    /** @var array<int, array<int, float>> Cost in bits of m characters from each alphabet for the current string. */
     private array $alphabetBits = [];
 
-    /** @var array<string, float> The bits of each repeated block, for the string under way. */
+    /** @var array<string, float> Cached cost in bits of each repeated block for the current string. */
     private array $blockBits = [];
 
-    /** @var array<string, list<CandidatePiece>> The listed words found from each start, for the string under way (WordPieceFinder::listedWords). */
+    /** @var array<string, list<CandidatePiece>> Dictionary words matched from each start position for the current string (`WordPieceFinder::listedWords`). */
     private array $listedWordsFrom = [];
 
-    /** @var array<string, array<int, CandidatePiece>> The slipped words found from each start, for the string under way (WordPieceFinder::slippedWords). */
+    /** @var array<string, array<int, CandidatePiece>> Single-slip words matched from each start position for the current string (`WordPieceFinder::slippedWords`). */
     private array $slippedWordsFrom = [];
 
-    /** @var array<string, array{list<CandidatePiece>, array<int, float>, array<int, float>, array<int, true>}> The symbol and runs of characters from each start, for the string under way (symbolAndRunsFrom). */
+    /** @var array<string, array{list<CandidatePiece>, array<int, float>, array<int, float>, array<int, true>}> Symbol and character runs from each start position for the current string (`symbolAndRunsFrom`). */
     private array $runsFrom = [];
 
-    /** @var array<string, int> The class of each character met, for the string under way (CharacterClass::of). */
+    /** @var array<string, int> Cached character class mask for each character seen in the current string (`CharacterClass::of`). */
     private array $classOf = [];
 
-    /** @var list<BruteForceAlphabet> The alphabets in the order tried. */
+    /** @var list<BruteForceAlphabet> Alphabets in the order an attacker tries them. */
     private readonly array $alphabets;
 
-    /** @param list<string> $contextWords In lower case, each at least three characters. */
+    /** @param list<string> $contextWords Lowercase words, each at least three characters long. */
     public function __construct(
         private readonly OpenDataFiles $files,
         private readonly array $contextWords,
@@ -131,10 +130,10 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The cheapest description of `$characters`, also trying the string
-     * with every look-alike read back as its letter, which is priced once
-     * for the whole string. A character that can stand for two letters is
-     * read each way, the same way everywhere.
+     * Finds the cheapest description of `$characters`, also trying variants with
+     * every look-alike decoded back to its letter (charged once for the whole
+     * string). Characters that can represent two letters are tried both ways,
+     * consistently across the string.
      *
      * @param list<string> $characters
      *
@@ -193,7 +192,7 @@ final class CheapestDescriptionSearch
                 ];
             }
         }
-        // Letters written full-width or with accents, read back as plain letters.
+        // Full-width or accented letters folded back to plain ASCII letters.
         [$folded, $fullWidth, $accented] =
             UnicodeFolding::fold(
                 characters: $characters,
@@ -236,7 +235,7 @@ final class CheapestDescriptionSearch
                 }
             }
         }
-        // A capital at the start of each word ("PoliceSchool"): the string in lower case, each capital starting a word, the capitals priced once.
+        // CamelCase/PascalCase words ("PoliceSchool"): evaluate lowercase with word breaks at each capital, charging capitalization once.
         $capitalStarts = self::capitalAtEachWord(characters: $characters);
         $habit = $capitalStarts === null
             ? null
@@ -281,9 +280,9 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * Where the string has a capital starting each of two words or more,
-     * as a person writes "PoliceSchool": each capital a Latin letter on its
-     * own, followed by a small letter. Null when it has fewer than two.
+     * Finds positions where a capital starts each of two or more words (as in
+     * `"PoliceSchool"`): an uppercase Latin letter followed by a lowercase
+     * letter. Returns null if fewer than two such boundaries exist.
      *
      * @param list<string> $characters
      *
@@ -322,16 +321,15 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The cheapest composed description of `$characters`. With a
-     * `$ceiling`, a description that costs that or more need not be found:
-     * the cost is then exact only when it is under the ceiling, and is
-     * INF or at least the ceiling otherwise. The reading without leaked
-     * passwords, which fixes the tier, is always found in full, so the
-     * ceiling never changes which tier is tried. With `$breaks`, the places
-     * where a capital was read in lower case, only a word may begin at one
-     * and no piece may run over one, except a sequence of words at the
-     * start of one of its words: whatever the leaked passwords, so a larger
-     * file can still only add readings.
+     * Finds the cheapest composed description of `$characters`. When `$ceiling`
+     * is given, paths costing at least `$ceiling` may be pruned—the result is
+     * exact below `$ceiling`, and INF or at least `$ceiling` otherwise. The
+     * pass without leaked passwords (which selects the tier) always runs in
+     * full so `$ceiling` never alters tier selection. When `$breaks` marks
+     * positions where a capital was lowercased, only a word may start there
+     * and no piece may cross one (except a word sequence starting a word at
+     * that index), independently of the leaked-password file so a larger file
+     * can only add cheaper readings.
      *
      * @param list<string> $characters
      * @param array<int, true> $breaks
@@ -348,7 +346,7 @@ final class CheapestDescriptionSearch
             return [0.0, [], PieceCombination::EMPTY];
         }
         $files = $this->files;
-        /** @var array<int, list<CandidatePiece>> $found The pieces found, by where they end. */
+        /** @var array<int, list<CandidatePiece>> $found Candidate pieces grouped by end index. */
         $found = array_fill(start_index: 0, count: $length + 1, value: []);
         WordPieceFinder::listedWords(
             files: $files,
@@ -441,9 +439,9 @@ final class CheapestDescriptionSearch
             runWordLike: $runWordLike,
             remembered: self::rememberedSeparators(characters: $characters),
         );
-        // One lower bound serves both readings of the product: taken with the leaked passwords, it is at most either.
+        // A single lower bound works for both product searches because including leaked passwords can only lower costs.
         $productLow = $this->lowerBounds(graph: $graph, tier: null);
-        // Without the leaked passwords first: it fixes the tier, and its cost bounds the rest.
+        // Run without leaked passwords first: this fixes the tier and bounds subsequent searches.
         [$bits, $chosen] = $this->cheapestPath(
             graph: $graph,
             tier: null,
@@ -497,7 +495,7 @@ final class CheapestDescriptionSearch
                         ),
                     );
         }
-        // A separator used again is free: shown so.
+        // Reusing a remembered separator is free; mark the piece accordingly.
         $lastSymbol = null;
         foreach ($finished as $index => $piece) {
             if ($piece->kind !== PieceKind::SYMBOL) {
@@ -512,10 +510,10 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The pieces that fit the places where a capital was read in lower
-     * case: one that begins there is a word, a sequence of words, a leaked
-     * password or a word the caller named, and none runs over one unless a
-     * word of its sequence begins there.
+     * Filters pieces to respect lowercased capital boundaries: any piece
+     * starting at a boundary must be a word, word sequence, leaked password,
+     * or context word, and no piece may cross a boundary unless one of its
+     * sequence words begins there.
      *
      * @param array<int, list<CandidatePiece>> $pieces
      * @param array<int, true> $breaks
@@ -564,11 +562,11 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * Every symbol as a piece, and every run of up to LONGEST_CHARACTER_RUN
-     * characters from each place as characters nothing else explains. Runs of up to SHORT_RUN characters
-     * are pieces, since they may be priced where they stand; a longer run
-     * is kept only as its bits and its split term, by where it begins and
-     * ends, and becomes a piece only when the path takes it.
+     * Emits each symbol as a piece and every unexplained character run up to
+     * `LONGEST_CHARACTER_RUN`. Runs up to `SHORT_RUN` are materialized as
+     * pieces (eligible for positional pricing); longer runs are stored only as
+     * bit cost and split term indexed by start/end and converted to pieces only
+     * if chosen by the shortest path.
      *
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $pieces
@@ -593,7 +591,7 @@ final class CheapestDescriptionSearch
         }
         for ($begin = 0; $begin < $length; $begin++) {
             if (isset($breaks[$begin])) {
-                // Only a word begins where a capital was.
+                // Only a word may begin at a capital boundary.
                 continue;
             }
             $reach =
@@ -616,7 +614,7 @@ final class CheapestDescriptionSearch
             }
             [$short, $longBits, $longSplits, $longWordLike] = $this->runsFrom[$reach];
             if ($breaks !== []) {
-                // No run goes over a place where a capital was.
+                // No run may cross a capital boundary.
                 $last = $breakAfter[$begin] ?? $length;
                 $short = array_values(
                     array: array_filter(
@@ -654,11 +652,11 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The symbol at `$begin`, when it is one, and every run of characters
-     * from it: the runs of up to SHORT_RUN characters as pieces, and the
-     * bits and split term of each longer run by where it ends, and which
-     * of those are of letters only (read as a word, as isWordLike). With
-     * `$onlyEnd`, only the run that ends there, as a piece.
+     * Returns the symbol at `$begin` (if it is one) and every character run
+     * starting there: runs up to `SHORT_RUN` as pieces, longer runs as bit
+     * costs and split terms keyed by end index, and a flag map marking
+     * letter-only runs (`isWordLike`). When `$onlyEnd` is set, emits only the
+     * single run ending there as a piece.
      *
      * @param list<string> $characters
      *
@@ -689,7 +687,7 @@ final class CheapestDescriptionSearch
                 bits: $character === ' ' ? 1.0 : 6.0,
             );
         }
-        // The run from here, one character longer each step.
+        // Extend the run by one character per step.
         $distinct = [];
         $alphabet = 0;
         $letterBits = 1.0;
@@ -768,7 +766,7 @@ final class CheapestDescriptionSearch
                         capitals: $capitals,
                     );
             }
-            // An unlisted alphabet: naming it (log2 15 and what unlistedAlphabetNaming gives) and its characters.
+            // Custom (unlisted) alphabet: pay log2(15) plus unlistedAlphabetNaming() overhead and the characters themselves.
             if ($naming === null) {
                 $unlistedBits = INF;
             } else {
@@ -813,10 +811,9 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * A run of characters nothing else explains, priced by the cheaper of
-     * its alphabet (counting every smaller alphabet tried first, or the
-     * alphabet named from what the run has, when no listed one fits well)
-     * and the letter pairs.
+     * Prices an unexplained character run as the cheaper of brute-forcing its
+     * alphabet (counting all smaller alphabets tried first, or naming a custom
+     * alphabet when none fits well) and the letter-bigram model.
      */
     private function characterRun(
         int $begin,
@@ -842,7 +839,7 @@ final class CheapestDescriptionSearch
         );
     }
 
-    /** The bits of `$length` characters from the alphabet at `$alphabet`, counting every alphabet tried before it. */
+    /** Cost in bits of `$length` characters from alphabet `$alphabet`, including all smaller alphabets tried before it. */
     private function alphabetBits(int $alphabet, int $length): float
     {
         if (isset($this->alphabetBits[$alphabet][$length])) {
@@ -863,11 +860,11 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * What naming an unlisted alphabet costs, apart from its length: the
-     * bits of one character of it, and of naming its symbols and its other
-     * characters; null when the listed alphabets cover the run. A run
-     * growing one character at a time names its alphabet again only when a
-     * new character joins it.
+     * Overhead of specifying an unlisted alphabet (aside from run length):
+     * per-character bit cost, plus costs of naming its symbols and other
+     * characters; returns null when listed alphabets already cover the run.
+     * As a run grows character by character, the alphabet is only recomputed
+     * when a new distinct character appears.
      *
      * @param array<int|string, true> $symbols
      *
@@ -936,10 +933,10 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * Blocks typed again: from each place, the shortest block of up to 32
-     * characters that the next characters repeat, priced as the block once
-     * (the cheaper of its own description and the recipe's) and log2 of
-     * how many times it is typed.
+     * Detects repeated blocks: from each position, finds the shortest block up
+     * to 32 characters repeated immediately after, priced as the block once
+     * (cheaper of its own description and the recipe) plus log2 of the repeat
+     * count.
      *
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $pieces
@@ -1031,10 +1028,10 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * A block typed again with a number that counts ("password1password2
-     * password3"): the block once, the first number (one of 10^d for d
-     * digits), how many blocks, and a bit for the direction and one for the
-     * kind. At least three blocks.
+     * Detects a repeated block with an incrementing or decrementing counter
+     * (e.g., `"password1password2password3"`): priced as one block, the initial
+     * number (10^d for d digits), repeat count, one bit for direction, and one
+     * bit for kind. Requires at least three repetitions.
      *
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $pieces
@@ -1141,12 +1138,11 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * Gives symbols and numbers of up to four digits their measured prices
-     * by where they stand: at the end, at the start, or between other
-     * pieces (a separator; digits there keep their unmeasured price). A
-     * run of characters that is only digits at the end or the start, or
-     * one symbol anywhere, is the same habit. A piece that is the whole
-     * string keeps its own price.
+     * Applies measured positional pricing to symbols and 1- to 4-digit numbers:
+     * trailing, leading, or between pieces (separators; digits in the middle
+     * keep their unmeasured cost). Digit-only runs at the start/end and single
+     * symbols anywhere follow the same rule. A piece spanning the entire
+     * string retains its own price.
      *
      * @param array<int, list<CandidatePiece>> $pieces
      * @param list<string> $characters
@@ -1235,7 +1231,7 @@ final class CheapestDescriptionSearch
                 $digits = strlen(string: $text);
                 $value = (int)$text;
                 if ($place === PiecePlace::BETWEEN) {
-                    // Between two other pieces digits were not measured: they keep the unmeasured price.
+                    // Digits between other pieces were not measured, so keep their unmeasured price.
                     $unmeasured = $kind === PieceKind::YEAR
                         ? log(
                             num: 150,
@@ -1252,7 +1248,7 @@ final class CheapestDescriptionSearch
                         ? $habits->digitsAtStart(digits: $digits, value: $value)
                         : $habits->digitsAtEnd(digits: $digits, value: $value);
                     if ($atStart && $digits > 2) {
-                        // A start costs what it costs for "12" (reasoned).
+                        // Leading digits use the estimated cost for "12".
                         $measured +=
                             $habits->digitsAtStart(
                                 digits: 2,
@@ -1278,13 +1274,12 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * Endings people chain at the end of a word: a number and then one to
-     * four symbols ("Summer2023!", "Temp2024!@#"), or a symbol and then a
-     * number ("Gabriel@2023"). Each is priced as the number at the end and
-     * the measured price of the symbols after it or the symbol before it,
-     * which is far less than the symbol's own price at the end of a word
-     * (4.7 bits for "!" after a year against 10.0 after a word), because
-     * people add the two together.
+     * Prices chained word endings: a number followed by 1–4 symbols (e.g.,
+     * `"Summer2023!"`, `"Temp2024!@#"`), or a symbol followed by a number
+     * (e.g., `"Gabriel@2023"`). Each combines the trailing number cost with the
+     * measured cost of the adjacent symbols—much cheaper than a standalone
+     * trailing symbol (4.7 bits for `"!"` after a year vs. 10.0 after a word)
+     * because users commonly pair them.
      *
      * @param array<int, list<CandidatePiece>> $pieces
      * @param list<string> $characters
@@ -1298,7 +1293,7 @@ final class CheapestDescriptionSearch
             return;
         }
         $prices = $this->files->patternPrices;
-        // A number, then one to four symbols last ("Summer2023!", "Temp2024!@#").
+        // Number followed by one to four trailing symbols ("Summer2023!", "Temp2024!@#").
         $tail = '';
         for ($tailLength = 1; $tailLength <= min(self::LONGEST_SYMBOL_TAIL, $length - 2); $tailLength++) {
             $symbol = $characters[$length - $tailLength];
@@ -1340,7 +1335,7 @@ final class CheapestDescriptionSearch
                         place: PiecePlace::END,
                     );
                 }
-                // A separator before the number too ("Machines@2019!"): the separator's measured price, and the tail's after a number joined so.
+                // Separator before the number as well ("Machines@2019!"): separator's measured cost plus the trailing symbols after a separated number.
                 $separatorAt = $number->begin - 1;
                 if (
                     $separatorAt < 1
@@ -1383,7 +1378,7 @@ final class CheapestDescriptionSearch
                 }
             }
         }
-        // A symbol, then a number last.
+        // Symbol followed by a trailing number.
         foreach ($pieces[$length] as $number) {
             $isShortNumber =
                 (
@@ -1426,7 +1421,7 @@ final class CheapestDescriptionSearch
         }
     }
 
-    /** Whether digits at the end are priced with the years (1950 to 2026) or with the other numbers. */
+    /** Returns true if trailing digits are priced as a year (1950 to 2026) rather than a general number. */
     private static function numberClass(string $digits): string
     {
         return strlen(string: $digits) === 4
@@ -1436,7 +1431,7 @@ final class CheapestDescriptionSearch
             : 'other';
     }
 
-    /** The measured price of 1 to 4 digits at the end of a word, held to the medians as priceWhereTheyStand holds them. */
+    /** Returns the measured cost of 1–4 trailing digits, capped at the medians used by `priceWhereTheyStand`. */
     private function digitsAtEndBits(string $digits, bool $isYear): float
     {
         $count = strlen(string: $digits);
@@ -1451,8 +1446,8 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The separators the search remembers: the commonest symbols used two
-     * or more times, after the empty one.
+     * Returns separators tracked by the search: the most common symbols used
+     * at least twice, preceded by the empty string.
      *
      * @param list<string> $characters
      *
@@ -1486,11 +1481,11 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The tier for the one-tier reading: the power-of-two tier of the
-     * rarest word on the cheapest path found without leaked passwords,
-     * when that path has two words or more; null otherwise. The tier is
-     * chosen without the leaked passwords so that a larger file of them can
-     * only add cheaper readings, never change which tier is tried.
+     * Selects the power-of-two tier for the one-tier search: the tier of the
+     * rarest word on the cheapest path found without leaked passwords when that
+     * path has at least two words, or null otherwise. Choosing without leaked
+     * passwords ensures a larger file can only add cheaper readings, never
+     * change which tier is evaluated.
      *
      * @param list<CandidatePiece> $path
      */
@@ -1511,33 +1506,30 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The cheapest path of pieces over the string and what it costs, by
-     * one of two readings, each found exactly so that more pieces can only
-     * make a string cheaper.
-     * The product (`$tier` null): every piece pays its bits and the split
-     * term, and each after the first pays for which kind comes next, or
-     * the join when a word follows a word; a measured piece (a symbol or
-     * digits priced where they stand) pays only its price; a separator used
-     * again is free; the piece the attacker meets first goes without its
-     * split term (the largest, so the search may leave out any one); and a
-     * capital first on a word costs less when an ending measured at the end
-     * follows ("Word!" measured at 11.03 bits against 5.05 + 9.98).
-     * The tier (`$tier` a number): every word whose own cost is within the
-     * tier is drawn from the tier's 2^tier words, with no split or join
-     * among them, the choice of tier paid once; a separator between costs
-     * at most one of ten; the other pieces pay as in the product. At least
-     * two words must come from the tier.
-     * A state is the last separator remembered, what the last piece was,
-     * and, for the product, whether the split term has been left out and
-     * the capital discount taken; for the tier, how many words it holds.
-     * The search is pruned without losing exactness: a partial path whose
-     * cost and the least the rest could cost (lowerBounds) come to more
-     * than a complete path already known (`$bound`, or the cheapest piece
-     * that is the whole string) cannot be the cheapest, and is dropped.
-     * The answer is the same as the search in full whenever it is under
-     * `$bound`; at or over it, the result is INF or at least `$bound`.
+     * Finds the cheapest path of pieces and its cost under one of two models,
+     * each solved exactly so adding pieces can only lower cost.
      *
-     * @param array<int, array<int, float>> $low What lowerBounds gives for the reading.
+     * - **Product (`$tier === null`):** every piece pays its bits and split
+     *   term; each piece after the first pays a kind-transition cost (or join
+     *   cost between consecutive words); positionally measured symbols/digits
+     *   pay only their measured price; reused separators are free; one piece,
+     *   the one the attacker tries first, goes without its split term (the
+     *   search may pick any one, so it drops the largest); and a capital-first
+     *   word gets a discount when followed by a measured
+     *   trailing ending ("Word!" measured 11.03 bits vs. 5.05 + 9.98).
+     * - **Tier (`$tier` set):** every word within the tier is drawn from 2^tier
+     *   words with no split or join cost between them, paying the tier choice
+     *   once; separators between words cost at most log2(10); other pieces pay
+     *   product costs. At least two words must come from the tier.
+     *
+     * State encodes the last remembered separator, last piece kind, and either
+     * the split-omitted/capital-discount flags (product) or tier word count
+     * (tier). Branch-and-bound pruning drops partial paths whose cost plus
+     * `lowerBounds()` exceeds the best known complete path (`$bound` or the
+     * cheapest whole-string piece). Exact whenever the result is under `$bound`;
+     * otherwise returns INF or a value at least `$bound`.
+     *
+     * @param array<int, array<int, float>> $low Lower bounds returned by `lowerBounds()`.
      *
      * @return array{float, list<CandidatePiece>}
      */
@@ -1553,7 +1545,7 @@ final class CheapestDescriptionSearch
         $runBits = $graph->runBits;
         $rememberedIndex = array_flip(array: $graph->remembered);
         $tierSeparatorBits = log(num: self::TIER_SEPARATOR_CHOICES, base: 2);
-        // A complete path of one piece bounds the product from the start.
+        // Any single whole-string piece immediately provides an upper bound.
         if ($tier === null) {
             foreach ($pieces[$length] as $piece) {
                 if (
@@ -1570,13 +1562,13 @@ final class CheapestDescriptionSearch
                 $bound = min($bound, $runBits[0][$length]);
             }
         }
-        // First within a little of the least any path could cost, then wider: a path found within a limit is the cheapest, since every path within it was kept.
+        // Start with a tight bound above the minimum possible cost, then widen; any path found within the limit is guaranteed optimal.
         $least = $low[0][0];
         foreach ([$least + 4.0, $least + 16.0, $bound] as $within) {
             if ($within > $bound) {
                 $within = $bound;
             }
-            // The margin covers rounding in the sums.
+            // Margin accounts for floating-point rounding in sums.
             $found = $this->pathWithin(
                 graph: $graph,
                 tier: $tier,
@@ -1594,9 +1586,9 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The cheapest path whose every state, with the least the rest could
-     * cost, stays within `$limit`: the cheapest path of all when that is
-     * within the limit, and otherwise INF or a costlier path.
+     * Finds the cheapest path whose states (cost + lower bound) all remain
+     * within `$limit`: guaranteed globally optimal if under `$limit`, otherwise
+     * returns INF or a costlier path.
      *
      * @param array<int, array<int, float>> $low
      * @param array<string, int> $rememberedIndex
@@ -1798,7 +1790,7 @@ final class CheapestDescriptionSearch
                     if ($tier !== null) {
                         continue;
                     }
-                    // The piece the attacker meets first goes without its split term: the search may leave it out of any one.
+                    // One piece, the one the attacker tries first, goes without its split term. The search may pick any one, so it drops the largest.
                     $isExempt = !$measured && $flagA === 0;
                     if ($isExempt) {
                         self::offer(
@@ -1841,7 +1833,7 @@ final class CheapestDescriptionSearch
                     }
                 }
             }
-            // The longer runs that end here, ordinary pieces, word-like when of letters only (as isWordLike); a run's index is -1 - where it begins.
+            // Longer runs ending here: ordinary pieces, or word-like if letters only (`isWordLike`); encoded as `-1 - startIndex`.
             for ($begin = max(0, $end - self::LONGEST_CHARACTER_RUN); $begin <= $end - self::SHORT_RUN - 1; $begin++) {
                 $from = $best[$begin] ?? null;
                 if ($from === null || !isset($runBits[$begin][$end])) {
@@ -1915,7 +1907,7 @@ final class CheapestDescriptionSearch
             $flagB = $state % 2;
             $flagA = intdiv(num1: $state, num2: 2) % 3;
             $lastIndex = $back[$length][$state][0];
-            // The capital discount holds only when the path ends with a measured piece; the tier needs two of its words.
+            // The capital discount applies only when ending with a measured piece; tier mode requires at least two tier words.
             $isValid = $tier === null
                 ? $flagB === 0
                 || (
@@ -1953,21 +1945,17 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The least the rest of a path could cost from each place to the end,
-     * for each separator the search remembers, each kind of piece last
-     * (none or a measured one, which need no junction; an ordinary one; a
-     * word) and each pair of the product's flags: at slot
-     * `(($separator * 3 + $lastKind) * 4) + $flagA * 2 + $flagB` (the tier
-     * filling the four flags of a slot with one figure). A junction costs
-     * what it costs in the search, except that a word from the tier joins
-     * free and the tier's choice is not counted; a symbol is free only when
-     * it is the separator remembered, and sets the separator as there; the
-     * split term is left out and the capital discount taken only where a
-     * state may still take them; a symbol that is not measured keeps a
-     * fresh start fresh. Each is at most what any real path from that state
-     * costs, so pruning by it drops only paths that cannot win.
-     * The leaked passwords are always among the pieces, so one bound
-     * serves the search with them and the search without.
+     * Computes admissible lower bounds on remaining path cost from each index
+     * to the end, indexed by remembered separator, last piece kind (fresh/
+     * measured, ordinary, or word), and the two product flags at slot
+     * `(($separator * 3 + $lastKind) * 4) + $flagA * 2 + $flagB` (tier mode
+     * fills all four flag slots identically). Junction costs match the search,
+     * except tier words join free and omit the tier-choice cost; symbols are
+     * free only when matching the remembered separator; split omission and
+     * capital discount apply only where still available; unmeasured symbols
+     * keep a fresh start fresh. Because every bound is at most any real suffix
+     * cost, pruning never discards an optimal path. Leaked passwords are always
+     * included so one bound serves both searches.
      *
      * @return array<int, array<int, float>>
      */
@@ -1988,7 +1976,7 @@ final class CheapestDescriptionSearch
                 value: 0.0,
             ),
         ];
-        // What a piece that is not measured pays to join, after each kind: [fresh, ordinary, word].
+        // Junction cost for an unmeasured piece after each prior kind: [fresh, ordinary, word].
         $ordinaryJoin = [0.0, self::KIND_BITS, self::KIND_BITS];
         $wordJoin = [0.0, self::KIND_BITS, self::WORD_JOIN_BITS];
         for ($begin = $length - 1; $begin >= 0; $begin--) {
@@ -2041,7 +2029,7 @@ final class CheapestDescriptionSearch
                             ? $wordJoin
                             : $ordinaryJoin
                     );
-                // The kind it leaves: fresh after a measured piece, a word after a word-like one.
+                // Resulting piece kind: fresh after a measured piece, word after a word-like piece.
                 $into = $measured ? 0 : ($isWordLike ? 8 : 4);
                 if ($tier !== null) {
                     $isTierWord =
@@ -2098,7 +2086,7 @@ final class CheapestDescriptionSearch
                         ) : null;
                 for ($s = 0; $s < $slots; $s += 12) {
                     $a = $s + $into;
-                    // flagA 0: the split may still be left out; flagB 0: the discount may still be taken.
+                    // flagA == 0: split term may still be omitted; flagB == 0: capital discount may still be applied.
                     $c0 = min($paid + $after[$a], $bits + $after[$a + 2]);
                     $c1 = min($paid + $after[$a + 1], $bits + $after[$a + 3]);
                     $c2 = $paid + $after[$a + 2];
@@ -2130,8 +2118,8 @@ final class CheapestDescriptionSearch
                 }
             }
             if (isset($runBits[$begin])) {
-                // The cheapest run on to the rest, apart for runs read as words, which join a word dearer; the kind before is added after.
-                // By the kind the run leaves: ordinary runs from 0, runs read as words from $slots.
+                // Best run continuation to the end, separating word-like runs (which pay a higher word-join cost); prior kind cost is added afterward.
+                // Indexed by resulting kind: ordinary runs start at 0, word-like runs start at $slots.
                 $runBest = array_fill(
                     start_index: 0,
                     count: 2 * $slots,
@@ -2149,7 +2137,7 @@ final class CheapestDescriptionSearch
                         $a = $s + $into;
                         $v = $paid + $after[$a];
                         if ($tier === null) {
-                            // The split left out: flagA 0 to 1.
+                            // Omit split term: transition flagA from 0 to 1.
                             $w = $bits + $after[$a + 2];
                             if ($w < $v) {
                                 $v = $w;
@@ -2209,8 +2197,7 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * The slot of lowerBounds that bounds the rest from each state of the
-     * search.
+     * Maps each search state to its corresponding slot in `lowerBounds()`.
      *
      * @return array<int, int>
      */
@@ -2245,8 +2232,8 @@ final class CheapestDescriptionSearch
     }
 
     /**
-     * Keeps `$value` for state `$next` at this position when it is the
-     * cheapest yet and could still be part of a path within the limit.
+     * Records `$value` for state `$next` at the current position if it improves
+     * on the best known cost and can still stay within the search limit.
      *
      * @param array<int, float> $here
      * @param array<int, array{int, int}> $backHere

@@ -14,7 +14,7 @@ use function substr;
  * The measured prices of the patterns people use, read in place: keyboard
  * walks, runs, dates, slips, endings chained after a number, separators
  * between the words of a phrase, a word typed twice, how a phrase is
- * capitalised, spellings put before or after words, accented and
+ * capitalized, spellings put before or after words, accented and
  * full-width letters, and a word's price by its length. Each was measured
  * as words were: by how far down the list of leaked passwords the
  * patterns of a kind sit. The commonest
@@ -64,7 +64,7 @@ final class PatternPriceFile
     public const string WORD_TWICE = "word-twice\x1f";
     /** A symbol that is not a look-alike in place of one letter of a word ("p😀ssword"): what that adds to the word. */
     public const string SYMBOL_FOR_LETTER = 'symbol-for-letter';
-    /** How a sequence of words is capitalised: `each-word` ("PoliceSchool"), `first-word` ("Policeschool") or `all-letters`: what that adds to the words in lower case. */
+    /** How a sequence of words is capitalized: `each-word` ("PoliceSchool"), `first-word` ("Policeschool"), or `all-letters` (cost relative to lowercase). */
     public const string SEQUENCE_CAPITALS = "sequence-capitals\x1f";
     /** A spelling or phrase people put before words, such as `4ever`, `luv` or `ilove`: what it adds to the word after it; `*phrase` for any other listed phrase. */
     public const string WORD_LEAD = "word-lead\x1f";

@@ -13,22 +13,20 @@ use ZanHosting\ZanLingo\_enum\LocalizedStringPart;
 use ZanHosting\ZanLingo\_interface\LocalizedString;
 
 /**
- * What ZanEntropy says about a string judged against a use, each a whole
- * sentence a person reads under the field where they choose it: first
- * whether it is strong enough, then what makes it weak, then what would
- * help when it is not strong enough. What would help is enough for the
- * use's gate with a margin, so a person who follows it by hand passes,
- * and never asks for fewer words than the person typed. A count from two
- * to ten is written as a word (StrengthAdvicePlaceholder);
- * StrengthAdviceItem::text() fills it.
+ * User-facing advice sentences returned by ZanEntropy when judging a secret
+ * against a requirement: first the verdict, then identified weaknesses, and
+ * finally actionable suggestions (sized with margin so following them passes
+ * manually, and never recommending fewer words than the user typed). Counts
+ * from 2 to 10 are spelled out via StrengthAdvicePlaceholder in
+ * StrengthAdviceItem::text().
  */
 #[PackageTexts(ZanEntropy::class), Parts([LocalizedStringPart::TEXT])]
 enum StrengthAdvice implements LocalizedString
 {
-    // Whether it is strong enough.
+    // Verdict.
     case STRONG_ENOUGH;
     case NOT_STRONG_ENOUGH;
-    // What makes it weak.
+    // Weaknesses found.
     case KNOWN_PASSWORD;
     case CONTAINS_KNOWN_PASSWORD;
     case VERY_COMMON_WORD;
@@ -42,22 +40,22 @@ enum StrengthAdvice implements LocalizedString
     case REPEATS_ADD_LITTLE;
     case SEQUENCE;
     case COMMON_PHRASE;
-    // What would help.
-    /** The count is how many more words the passphrase needs, also written in its {number_of_words}. */
+    // Actionable suggestions.
+    /** `$count` is how many additional words the passphrase needs (also fills `{number_of_words}`). */
     #[Counted, Placeholders(StrengthAdvicePlaceholder::NUMBER_OF_WORDS)]
     case ADD_WORDS;
-    /** The count is how many more random characters the string needs, also written in its {number_of_characters}. */
+    /** `$count` is how many additional random characters are needed (also fills `{number_of_characters}`). */
     #[Counted, Placeholders(StrengthAdvicePlaceholder::NUMBER_OF_CHARACTERS)]
     case ADD_RANDOM_CHARACTERS;
-    /** For words the person chose, where they can see at least as many as the generator needs here: the same number of words, picked at random, would pass. */
+    /** Shown for user-chosen words when at least as many are present as a generated passphrase needs: the same number of words, picked at random, would pass. */
     case CHOOSE_WORDS_AT_RANDOM;
-    /** The count is how many words, picked at random, the generator's passphrase needs here, never fewer than any reading of the string finds; also written in its {number_of_words}. */
+    /** `$count` is the number of random words needed (never fewer than detected in the input; also fills `{number_of_words}`). */
     #[Counted, Placeholders(StrengthAdvicePlaceholder::NUMBER_OF_WORDS)]
     case USE_GENERATED_PASSPHRASE;
-    /** As USE_GENERATED_PASSPHRASE, for a passphrase that also needs a number from 0 to 99 on one of its words. */
+    /** Same as USE_GENERATED_PASSPHRASE, for passphrases that also include a random number (0–99) on one word. */
     #[Counted, Placeholders(StrengthAdvicePlaceholder::NUMBER_OF_WORDS)]
     case USE_GENERATED_PASSPHRASE_WITH_NUMBER;
-    /** The count is how many random characters the generator's password would need here, where no passphrase of up to ten words is enough; also written in its {number_of_characters}. */
+    /** `$count` is the random password length needed when no passphrase of up to 10 words suffices (also fills `{number_of_characters}`). */
     #[Counted, Placeholders(StrengthAdvicePlaceholder::NUMBER_OF_CHARACTERS)]
     case USE_GENERATED_PASSWORD;
 }

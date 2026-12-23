@@ -9,9 +9,8 @@ use Random\Randomizer;
 use ZanHosting\ZanEntropy\_interface\UniformIntegerSource;
 
 /**
- * The operating system's secure random source, through PHP's Randomizer,
- * which draws whole machine words and rejects those past the largest
- * multiple of the count, so no value is favoured.
+ * Operating-system CSPRNG wrapper backed by PHP's `Randomizer`, which uses
+ * rejection sampling to avoid modulo bias.
  */
 final readonly class SecureUniformIntegers implements UniformIntegerSource
 {

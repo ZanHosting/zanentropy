@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** How a figure of the attack rates was reached. The value is how the data file writes it. */
+/** Indicates how an attack-rate figure was obtained. Values match the data file format. */
 enum FigureBasis: string
 {
-    /** Someone ran the hardware and published the rate. */
+    /** Published benchmark measured directly on hardware. */
     case MEASURED = 'measured';
-    /** Worked out by us from a measurement of other hardware or parameters. */
+    /** Derived from measurements of different hardware or parameters. */
     case SCALED = 'scaled';
-    /** An estimate. */
+    /** Estimated figure. */
     case ESTIMATED = 'estimated';
 }

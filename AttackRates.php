@@ -9,11 +9,10 @@ use ZanHosting\ZanEntropy\_enum\Attacker;
 use ZanHosting\ZanEntropy\_enum\FigureBasis;
 
 /**
- * The published and measured figures behind every rate of guesses: for
- * each attacker its fast-hash rates, its reference rates for the slow
- * hashes and its memory bandwidth, and the constants of the formulas,
- * each with its basis, source and date (data/attack-rates.php). The file
- * is a constant array, which OPcache keeps once for every worker.
+ * Published and measured guess-rate figures: fast-hash rates, slow-hash
+ * reference rates, memory bandwidth, and formula constants, each with its
+ * basis, source, and date (`data/attack-rates.php`). Loaded as a constant
+ * array cached once in OPcache across all workers.
  */
 final class AttackRates
 {
@@ -28,7 +27,7 @@ final class AttackRates
      */
     private static ?array $data = null;
 
-    /** The figure `$name` of `$attacker`, or null when there is none. */
+    /** Returns figure `$name` for `$attacker`, or null if absent. */
     public static function figure(
         Attacker $attacker,
         string $name,
@@ -44,19 +43,19 @@ final class AttackRates
             );
     }
 
-    /** How many devices the attacker's figures are for, such as the eight cards of one server; null for a sign-in page. */
+    /** Number of devices represented by the attacker's figures (e.g., 8 GPUs in one server); null for sign-in pages. */
     public static function devices(Attacker $attacker): ?int
     {
         return self::data()['attackers'][$attacker->value]['devices'];
     }
 
-    /** What the attacker is, as the research names it: the hardware, or the sign-in page. */
+    /** Description of the attacker (hardware specification or sign-in rate limit). */
     public static function reference(Attacker $attacker): string
     {
         return self::data()['attackers'][$attacker->value]['reference'];
     }
 
-    /** A constant of the formulas, such as `argon2id_k`. */
+    /** Formula constant, such as `argon2id_k`. */
     public static function constant(string $name): AttackFigure
     {
         return self::figureOf(

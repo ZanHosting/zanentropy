@@ -10,45 +10,38 @@ use function strpos;
 use function substr;
 
 /**
- * The words and names an attacker tries, as two tries read in place: one
- * of the words spelled forwards and one of the words spelled backwards, so
- * that "drowssap" is found as "password" read in reverse. Every word of
- * the measuring list and every name is here, 360,869 in all, each with
- * what guessing it costs and what its capitals cost; the generator's
- * passphrase words are marked.
- * The file, all integers big-endian:
+ * Dual binary trie of words and names tried by attackers: a forward trie and a
+ * reversed trie (so "drowssap" matches "password" reversed). Contains all
+ * 360,869 measuring-list words and names with guess costs, capitalization
+ * costs, and passphrase-list markers.
+ *
+ * File format (all integers big-endian):
  *     header, 64 bytes
  *          0  4  "ZEKT"
  *          4  2  version (2)
- *          6  1  the longest word, in characters
+ *          6  1  longest word length, in characters
  *          7  1  reserved
- *          8  4  words and names
- *         12  4  words in the passphrase list
- *         16  4  reserved (0), so that a rebuild from the same lists is the same file
- *         20 15  the forward trie's root record
- *         35 12  the reversed trie's root record
+ *          8  4  total words and names
+ *         12  4  passphrase word count
+ *         16  4  reserved (0) for deterministic rebuilds
+ *         20 15  forward trie root record
+ *         35 12  reversed trie root record
  *         47  9  reserved
- *         56  8  the language tag, NUL padded
- *     blocks of children, one for each node that has children: the last
- *     byte of each child, in byte order, then each child's record; depth
- *     first, so the blocks a walk down one word reads lie close together
- *     a forward record, 15 bytes: flags u8 | cost code u16 | capital
- *     costs: lower case u8, capital first u8, all capitals u8 | where its
- *     children's block starts u32 | how many children u8 | which of the
- *     letters a to z are children, bit 0 for a, u32
- *     a reversed record, 12 bytes: flags u8 | cost code u16 | the same
- *     three links
- *     the checksum, 16 bytes (DataFile)
- * A node is a byte prefix of a word, so a character of several bytes
- * passes through nodes with no flags. A cost code is 2048 times the bits
- * of guessing the word, the cheaper of its place among passwords and its
- * place in books or the census; a capital cost is 16 times the bits of
- * that form's share of the word's uses. scripts/zanentropy-data.php
- * builds the file.
- * One measuring opens the file, reads the blocks its walks reach and
- * closes it; a node it reaches twice is read once. The letter mask lets a
- * walk stop at a node without reading its block when the next letter is
- * not one of its children.
+ *         56  8  language tag, NUL-padded
+ *     child blocks (one per internal node): sorted child bytes followed by
+ *     each child's record; laid out depth-first for cache locality
+ *     forward record (15 bytes): flags u8 | cost code u16 | capital costs
+ *     (lowercase u8, capital-first u8, all-caps u8) | child block offset u32 |
+ *     child count u8 | a–z child bitmask (bit 0 = a) u32
+ *     reversed record (12 bytes): flags u8 | cost code u16 | same three links
+ *     checksum: 16 bytes (DataFile)
+ *
+ * Nodes represent UTF-8 byte prefixes, so multi-byte characters pass through
+ * intermediate nodes without flags. Cost codes store 2048 * bits (cheaper of
+ * password rank and corpus/census rank); capital costs store 16 * bits of
+ * each form's share. Built by `scripts/zanentropy-data.php`. A single
+ * measurement opens the file, caches visited blocks, and closes it; the
+ * letter bitmask avoids disk reads when the next letter has no child.
  */
 final class WordAndNameTrie
 {
@@ -57,7 +50,7 @@ final class WordAndNameTrie
     public const int HEADER_BYTES = 64;
     public const int FORWARD_RECORD_BYTES = 15;
     public const int REVERSED_RECORD_BYTES = 12;
-    // Where each field of a forward record starts.
+    // Byte offsets for fields within a forward record.
     public const int FORWARD_FLAGS = 0;
     public const int FORWARD_COST_CODE = 1;
     public const int FORWARD_CAPITAL_FIRST = 4;
@@ -65,47 +58,47 @@ final class WordAndNameTrie
     public const int FORWARD_CHILD_BLOCK = 6;
     public const int FORWARD_CHILD_COUNT = 10;
     public const int FORWARD_LETTER_MASK = 11;
-    // Where each field of a reversed record starts.
+    // Byte offsets for fields within a reversed record.
     public const int REVERSED_CHILD_BLOCK = 3;
     public const int REVERSED_CHILD_COUNT = 7;
     public const int REVERSED_LETTER_MASK = 8;
 
-    // The flags of a record, the same in both tries.
-    /** The node spells the start of a word, or a whole word. */
+    // Record flag bits (shared between both tries).
+    /** Node is a prefix of a word or a complete word. */
     public const int IS_PREFIX = 1;
-    /** The node spells a whole word. */
+    /** Node represents a complete word. */
     public const int IS_WORD = 2;
-    /** That word is a name and no ordinary word. */
+    /** Word is a proper name rather than a common word. */
     public const int IS_NAME_ONLY = 4;
-    /** Forward only: the word is one the generator draws passphrases from. */
+    /** Forward only: word is in the generator's passphrase list. */
     public const int IN_PASSPHRASE_LIST = 64;
-    /** Forward only: the word is one of the 3,000 whose pairs the word-pair file holds (WordPairFile). */
+    /** Forward only: word is one of the 3,000 included in the word-pair file (`WordPairFile`). */
     public const int IN_SEQUENCE_VOCABULARY = 8;
-    /** Forward only: the word's cost comes from its place in books or the census, not among passwords. */
+    /** Forward only: word cost comes from corpus/census frequency rather than leaked passwords. */
     public const int COST_FROM_BOOKS = 128;
 
-    // The flags of a word looked up in both tries at once (wordRecord()): the forward trie's, and the reversed trie's moved up a byte.
+    // Combined flags returned by wordRecord(): forward flags in the low byte, reversed flags shifted up 8 bits.
     public const int PREFIX_OF_REVERSED_WORD = 256;
     public const int REVERSED_WORD = 512;
     public const int REVERSED_NAME_ONLY = 1024;
 
-    /** The longest word, in characters. */
+    /** Longest word length, in characters. */
     public readonly int $longestWord;
-    /** How many words the passphrase list has. */
+    /** Number of words in the passphrase list. */
     public readonly int $passphraseWords;
 
-    /** The file's header, which holds the roots' records. */
+    /** Raw file header containing both root records. */
     private string $header;
 
     /**
      * @var array<string, array{0: ?list<int>, 1: ?list<int>, 2: ?array{int, float, float, float, float, float}}>
-     *     Each string looked up in the measuring under way: its node in the forward trie, its node in the reversed trie (each
-     *     [flags, cost code, child block, children, letter mask] and, forward, the three capital costs after the cost code),
-     *     and its word record.
+     *     Cached lookup results for the current measurement: forward node, reversed node (each
+     *     `[flags, cost code, child block, children, letter mask]`, plus three capital costs in the
+     *     forward node), and combined word record.
      */
     private array $looked = [];
 
-    /** @var array<int, string> Each block of children read in the measuring under way, by where it starts. */
+    /** @var array<int, string> Child blocks cached for the current measurement, keyed by file offset. */
     private array $blocks = [];
 
     private function __construct(private DataFile $file, string $header)
@@ -143,7 +136,7 @@ final class WordAndNameTrie
         $this->looked[''] = [$forwardRoot, $reversedRoot, null];
     }
 
-    /** The file, open for one measuring. */
+    /** Opens the trie file for a single measurement. */
     public static function open(): self
     {
         [$file, $header] = DataFile::open(
@@ -155,7 +148,7 @@ final class WordAndNameTrie
         return new self(file: $file, header: $header);
     }
 
-    /** Closes the file and lets go of everything read from it. */
+    /** Closes the file and releases all cached blocks and lookups. */
     public function close(): void
     {
         $this->file->close();
@@ -163,18 +156,18 @@ final class WordAndNameTrie
         $this->blocks = [];
     }
 
-    /** Whether the file's checksum matches its bytes; reads the whole file once. */
+    /** Verifies the file's checksum by reading the entire file once. */
     public function checksumMatches(): bool
     {
         return $this->file->checksumMatches();
     }
 
     /**
-     * What both tries know of `$key`, a lower-case string: its flags (the
-     * forward trie's, and the reversed trie's moved up a byte), the
-     * bits of guessing it as a word, the bits of guessing it as a word
-     * read backwards, and the bits of its lower-case, capital-first and
-     * all-capitals forms; null when neither trie has it.
+     * Returns combined metadata for lowercase `$key` across both tries: flags
+     * (forward flags in the low byte, reversed flags shifted up 8 bits),
+     * forward word cost in bits, reversed word cost in bits, and lowercase,
+     * capital-first, and all-caps costs in bits; returns null if absent from
+     * both tries.
      *
      * @return ?array{int, float, float, float, float, float}
      */
@@ -188,7 +181,7 @@ final class WordAndNameTrie
         $reversed = $nodes[1];
         $flags = ($forward[0] ?? 0) | (($reversed[0] ?? 0) << 8);
         if ($flags === 0) {
-            // A node inside a character of several bytes: no string ends there.
+            // Intermediate node inside a multi-byte UTF-8 character; no word ends here.
             return null;
         }
         $record = $forward === null
@@ -206,8 +199,8 @@ final class WordAndNameTrie
     }
 
     /**
-     * Whether `$key` spells the start of a word, or a whole word, read
-     * forwards: the test a walk that follows typed letters makes.
+     * Returns true if `$key` is a forward prefix or complete word (used when
+     * walking typed letters).
      */
     public function startsAWord(string $key): bool
     {
@@ -219,10 +212,8 @@ final class WordAndNameTrie
     }
 
     /**
-     * The forward trie's root record, for a walk that reads records where
-     * they lie: the string that holds it and where in it the record starts.
-     * A record's fields are at the offsets below, so a walk reads only the
-     * bytes it needs.
+     * Returns the forward trie's root record as `[buffer, offset]` for zero-copy
+     * walks reading fields directly at the offsets defined above.
      *
      * @return array{string, int}
      */
@@ -232,10 +223,9 @@ final class WordAndNameTrie
     }
 
     /**
-     * The block of children of the forward record at `$at` in `$records`
-     * (its children's bytes, then their records), read once in a
-     * measuring; empty when it has no children. Child k's record starts at
-     * children + k times FORWARD_RECORD_BYTES.
+     * Returns the cached child block for the forward record at `$at` in
+     * `$records` (child bytes followed by their records), or empty if it has no
+     * children. Child k's record begins at `$children + k * FORWARD_RECORD_BYTES`.
      */
     public function forwardChildren(string $records, int $at): string
     {
@@ -256,8 +246,8 @@ final class WordAndNameTrie
     }
 
     /**
-     * The reversed trie's root record, as forwardRoot() gives the forward
-     * one.
+     * Returns the reversed trie's root record as `[buffer, offset]`, matching
+     * `forwardRoot()`.
      *
      * @return array{string, int}
      */
@@ -266,7 +256,7 @@ final class WordAndNameTrie
         return [$this->header, 35];
     }
 
-    /** The block of children of the reversed record at `$at` in `$records`, as forwardChildren() gives a forward one. */
+    /** Returns the cached child block for the reversed record at `$at` in `$records`, matching `forwardChildren()`. */
     public function reversedChildren(string $records, int $at): string
     {
         $children = ord(character: $records[$at + self::REVERSED_CHILD_COUNT]);
@@ -285,7 +275,7 @@ final class WordAndNameTrie
         );
     }
 
-    /** Where in the file the block of children of the forward record at `$at` in `$records` starts. */
+    /** Returns the file offset where the forward record's child block starts. */
     public static function forwardChildrenStart(string $records, int $at): int
     {
         return DataFile::unsigned32(
@@ -295,10 +285,9 @@ final class WordAndNameTrie
     }
 
     /**
-     * Where the record of the child whose last byte is `$byte` starts in
-     * `$block`, a block of `$children` children with records of
-     * `$recordBytes`. The caller knows the child is there (the letter mask
-     * said so), so a block without it is a damaged file.
+     * Finds the byte offset of the child matching `$byte` in `$block` (with
+     * `$children` entries of `$recordBytes` each). Callers check the letter
+     * bitmask first, so a missing child indicates a corrupt file.
      */
     public static function childRecordAt(
         string $block,
@@ -316,10 +305,7 @@ final class WordAndNameTrie
         return $children + ($index * $recordBytes);
     }
 
-    /**
-     * Whether the forward record at `$at` in `$records` has the letter
-     * numbered `$letter` (0 for a) among its children.
-     */
+    /** Returns true if the forward record at `$at` in `$records` has letter `$letter` (0 for `a`) among its children. */
     public static function forwardHasLetter(
         string $records,
         int $at,
@@ -340,15 +326,15 @@ final class WordAndNameTrie
     }
 
     /**
-     * The nodes of `$key` in both tries, found from those of the string
-     * one character shorter, and remembered for the measuring under way.
+     * Looks up `$key` in both tries by extending the cached nodes for `$key`
+     * minus its last character, caching the result for the current measurement.
      *
      * @return array{0: ?list<int>, 1: ?list<int>, 2: null}
      */
     private function lookUp(string $key): array
     {
         $length = strlen(string: $key);
-        // The last character starts at the last byte that is not a UTF-8 continuation byte.
+        // The last character begins at the last non-continuation UTF-8 byte.
         $start = $length - 1;
         while ($start > 0 && (ord(character: $key[$start]) & 0xC0) === 0x80) {
             $start--;
@@ -380,8 +366,8 @@ final class WordAndNameTrie
     }
 
     /**
-     * The child of `$node` whose last byte is `$byte`, or null. The block
-     * is read only when the letter mask does not already say no.
+     * Returns the child of `$node` matching `$byte`, or null. Skips reading
+     * the child block when the letter bitmask rules it out.
      *
      * @param list<int> $node
      *
@@ -431,8 +417,8 @@ final class WordAndNameTrie
     }
 
     /**
-     * A forward record as [flags, cost code, lower case, capital first,
-     * all capitals, child block, children, letter mask].
+     * Decodes a forward record as `[flags, cost code, lowercase, capital-first,
+     * all-caps, child block, children, letter mask]`.
      *
      * @return list<int>
      */
@@ -451,8 +437,8 @@ final class WordAndNameTrie
     }
 
     /**
-     * A reversed record as [flags, cost code, child block, children,
-     * letter mask].
+     * Decodes a reversed record as `[flags, cost code, child block, children,
+     * letter mask]`.
      *
      * @return list<int>
      */

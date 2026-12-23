@@ -11,17 +11,17 @@ use ZanHosting\ZanEntropy\_interface\PasswordStorage;
 use function is_finite;
 
 /**
- * What a use asks of a string: how the secret is stored, who attacks it,
- * and the gate it must reach. The storage and the attacker give a rate of
- * guesses, and the rate turns the gate's time into bits.
+ * Strength requirement for a given use case: how the secret is stored, the
+ * attacker model, and the target gate. Storage and attacker determine the
+ * guess rate, which converts the gate's time threshold into bits.
  */
 final readonly class StrengthRequirement
 {
     /**
-     * @param ?PasswordStorage $storage How the secret is stored; it may be null when the attacker guesses through a sign-in page, where the storage does not matter.
-     * @param Attacker $attacker Who guesses.
-     * @param StrengthGate $gate The gate a string must reach.
-     * @param ?float $guessesPerSecond The caller's own rate, which replaces the attacker's: a finite number above 0; null to use the attacker's.
+     * @param ?PasswordStorage $storage How the secret is stored (may be null for online sign-in rate limiting, where storage does not apply).
+     * @param Attacker $attacker Attacker model.
+     * @param StrengthGate $gate Minimum gate the secret must reach.
+     * @param ?float $guessesPerSecond Optional finite positive override replacing the attacker model's rate; null uses the model default.
      */
     public function __construct(
         public ?PasswordStorage $storage,
@@ -29,7 +29,7 @@ final readonly class StrengthRequirement
         public StrengthGate $gate = StrengthGate::DECENT,
         public ?float $guessesPerSecond = null,
     ) {
-        // NAN fails every comparison, so it is caught by asking for what is valid rather than what is not.
+        // Check for valid values rather than invalid ones so NaN is rejected (all comparisons with NaN are false).
         $isValidRate =
             $guessesPerSecond === null
             || (

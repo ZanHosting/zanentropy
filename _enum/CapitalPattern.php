@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Which letters of a piece are capitals, as people capitalise them. */
+/** Identifies which letters of a piece are capitalized, matching common habits. */
 enum CapitalPattern
 {
     /** No capitals. */

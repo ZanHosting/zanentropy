@@ -10,13 +10,12 @@ use function preg_replace;
 use function strlen;
 
 /**
- * Letters written in other forms of the same letter: full-width
- * (`ｐａｓｓｗｏｒｄ`), with an accent (`pässword`), or with a combining
- * accent after the letter. An attacker who folds them back tries the plain
- * word, so the measure reads the string folded as well, and prices the
- * folding by what the leaked list shows it is worth (PatternPriceFile:
- * accented letters, full-width letters). Each character folds to one
- * character, so a piece keeps its place.
+ * Folds alternate Unicode letter forms—full-width (`ｐａｓｓｗｏｒｄ`),
+ * precomposed accented (`pässword`), and combining accents—back to plain ASCII
+ * letters. Because attackers test folded forms, the estimator measures the
+ * folded string as well and charges the measured leaked-password shift
+ * (PatternPriceFile: accented and full-width letters). Every character maps
+ * 1-to-1 so piece offsets remain unchanged.
  */
 final class UnicodeFolding
 {

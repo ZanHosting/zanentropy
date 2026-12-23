@@ -8,7 +8,7 @@ use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\GeneratedSecret;
 use ZanHosting\ZanEntropy\_dto\KnownPasswordRank;
 use ZanHosting\ZanEntropy\_dto\KnownPasswordSource;
-use ZanHosting\ZanEntropy\_dto\StrengthJudgement;
+use ZanHosting\ZanEntropy\_dto\StrengthJudgment;
 use ZanHosting\ZanEntropy\_dto\StrengthMeasurement;
 use ZanHosting\ZanEntropy\_dto\StrengthRequirement;
 use ZanHosting\ZanEntropy\_enum\CharacterSet;
@@ -19,27 +19,25 @@ use ZanHosting\ZanLingo\_interface\LocalizedStringPackage;
 use ZanHosting\ZanLingo\definition\LocalizedStringMap;
 
 /**
- * ZanEntropy: how hard a string is to guess and why, secrets made to a
- * strength, and a string judged against how it is stored and who attacks
- * it.
- * A string is as hard to guess as its cheapest description: the package
- * knows what people build strings from (words, names, leaked passwords,
- * numbers, dates, keyboard walks, repeats) and the generator's own
- * recipe, prices each as an attacker who knows it would, and answers with
- * the bits of the cheapest description and its pieces. Every file is read
- * in place for one string and let go after it, so a worker keeps nothing.
+ * Estimates how hard a string is to guess (and why), generates secrets with
+ * exact entropy budgets, and judges passwords against storage schemes and
+ * attacker profiles.
+ * A string's strength is the cost of its cheapest attacker description across
+ * common human patterns (words, names, leaked passwords, numbers, dates,
+ * keyboard walks, repeats) and the generator's passphrase recipe. Data files
+ * are read in place per measurement and released afterward so workers retain
+ * nothing between calls.
  */
 final readonly class ZanEntropy implements LocalizedStringPackage
 {
-    /** The leaked passwords the measure looks in: the caller's larger file when it is there and sound, else the package's top million. */
+    /** Leaked-password file used for lookups: the caller's larger file if valid, otherwise the bundled top million. */
     public string $knownPasswordFile;
 
     /**
-     * Why the caller's larger file is not used, in English for the
-     * caller's operators: it was not named, it is not there, or it is
-     * damaged; null when it is used. The measure goes on with the top
-     * million, which rates many weak passwords too strong, so a caller
-     * should show this wherever it shows the measure's health.
+     * Explains why the caller's larger leaked-password file is unused (missing,
+     * unconfigured, or corrupted), or null if active. When inactive, lookups
+     * fall back to the bundled top million, which rates many weak passwords
+     * too high—surface this in health checks.
      */
     public ?string $largerKnownPasswordFileProblem;
 
@@ -65,13 +63,13 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         $this->largerKnownPasswordFileProblem = $problem;
     }
 
-    /** Whether the caller's larger known-password file is in place and used. */
+    /** Returns true if the caller's larger leaked-password file is loaded and active. */
     public function isLargerKnownPasswordFileInPlace(): bool
     {
         return $this->largerKnownPasswordFileProblem === null;
     }
 
-    /** Which list of leaked passwords the measure looks in, and how many passwords it holds. */
+    /** Returns metadata about which leaked-password list is currently used and its size. */
     public function knownPasswordSource(): KnownPasswordSource
     {
         $file = KnownPasswordFile::open(path: $this->knownPasswordFile);
@@ -85,11 +83,10 @@ final readonly class ZanEntropy implements LocalizedStringPackage
     }
 
     /**
-     * What is wrong with the data files, each problem a sentence in
-     * English for operators; empty when every file opens and its checksum
-     * matches. It reads every file whole: about 0.1 s for the package's own
-     * files and a few seconds for a 701 MB larger file read from disk, so
-     * it is for a deploy or a health check, not for every request.
+     * Validates all data files and returns one sentence per problem found, or
+     * an empty list when every file opens with a valid checksum. Reads each
+     * file in full (~0.1 s for bundled files, a few seconds for a 701 MB file),
+     * so run during deployment or health checks rather than per request.
      *
      * @return list<string>
      */
@@ -148,7 +145,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         }
     }
 
-    /** The owner of zanentropy's texts, its gates and advice (LocalizedStringMap::packageOwner()). */
+    /** Owner identifier for ZanEntropy's localized strings (`LocalizedStringMap::packageOwner()`). */
     public static function owner(): string
     {
         return LocalizedStringMap::packageOwner(
@@ -157,7 +154,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         );
     }
 
-    /** Where zanentropy's text enums and words are, for a ZanLingo catalog and a file store. */
+    /** Folder descriptor for ZanEntropy's text enums and words files (for ZanLingo). */
     public static function mapFolder(): LocalizedStringFolder
     {
         return new LocalizedStringFolder(
@@ -190,7 +187,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
     /**
      * `$text` against a use: the gate it reaches, whether it meets the
      * use's gate, and the advice for the person, which is all a caller
-     * gets (StrengthJudgement). A damaged data file raises a
+     * gets (StrengthJudgment). A damaged data file raises a
      * DataFileException rather than giving an answer.
      *
      * @param list<string> $contextWords
@@ -199,7 +196,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         #[SensitiveParameter] string $text,
         StrengthRequirement $requirement,
         #[SensitiveParameter] array $contextWords = [],
-    ): StrengthJudgement {
+    ): StrengthJudgment {
         return StrengthJudge::judge(
             measurement: $this->measureInDetail(
                 text: $text,
@@ -220,7 +217,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         }
     }
 
-    /** A random password of `$length` characters from `$set`, with its exact bits. */
+    /** Generates a random password of `$length` characters from `$set`, with exact entropy bits. */
     public function randomPassword(
         CharacterSet $set,
         int $length,
@@ -231,7 +228,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         );
     }
 
-    /** A passphrase of `$words` words, with its exact bits. */
+    /** Generates a passphrase of `$words` words, with exact entropy bits. */
     public function passphrase(
         int $words,
         bool $withNumber = false,
@@ -244,7 +241,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         );
     }
 
-    /** A secret made for `$requirement` by the smallest recipe that passes its gate when measured. */
+    /** Generates a secret for `$requirement` using the smallest recipe that passes its gate when measured. */
     public function madeFor(
         StrengthRequirement $requirement,
         SecretKind $kind = SecretKind::PASSPHRASE,

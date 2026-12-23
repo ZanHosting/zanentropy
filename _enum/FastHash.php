@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace ZanHosting\ZanEntropy\_enum;
 
 /**
- * A fast hash with no parameters, whose rate on each attacker's hardware
- * is looked up. The value is the name its figures go by in the attack
- * rates.
+ * Unparameterized fast hash algorithms whose guess rates are looked up per
+ * attacker hardware. Enum values match the keys in the attack-rates data file.
  */
 enum FastHash: string
 {

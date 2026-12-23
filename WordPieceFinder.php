@@ -342,7 +342,7 @@ final class WordPieceFinder
     /**
      * Words one slip away from a listed word: a letter left out, typed
      * twice, put in, replaced (by the key next to it or by another), or two
-     * neighbours swapped. The run typed is all letters, the word has at
+     * neighbors swapped. The run typed is all letters, the word has at
      * least five letters and at least four were typed. A piece costs the
      * word, its capitals and the measured price of that kind of slip at
      * that place. Only forwards and without look-alikes.
@@ -561,8 +561,8 @@ final class WordPieceFinder
                         && $wordLetter !== $typed
                         && $replacedLeadsOn
                     ) {
-                        $isNeighbour = str_contains(
-                            haystack: KeyboardLayout::NEIGHBOURING_LETTERS[$wordLetter],
+                        $isNeighbor = str_contains(
+                            haystack: KeyboardLayout::NEIGHBORING_LETTERS[$wordLetter],
                             needle: $typed,
                         );
                         $walk->follow(
@@ -571,14 +571,14 @@ final class WordPieceFinder
                             node: $blockStart + $childAt,
                             key: $key . $wordLetter,
                             next: $next + 1,
-                            slipKind: $isNeighbour
-                                ? SlipKind::NEIGHBOURING_KEY
+                            slipKind: $isNeighbor
+                                ? SlipKind::NEIGHBORING_KEY
                                 : SlipKind::OTHER_LETTER,
                             slipAt: $keyLength,
                         );
                     }
                 }
-                // Two neighbours swapped.
+                // Two neighbors swapped.
                 $mayBeSwapped =
                     $typed !== null
                     && $following !== null

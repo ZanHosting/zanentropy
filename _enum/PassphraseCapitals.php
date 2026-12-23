@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace ZanHosting\ZanEntropy\_enum;
 
 /**
- * How the words of a passphrase are capitalised: the caller's public
- * setting, so it adds no strength.
+ * How a passphrase's words are capitalized. Because this is a public caller
+ * setting, it adds no entropy.
  */
 enum PassphraseCapitals
 {

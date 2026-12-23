@@ -22,7 +22,7 @@ final readonly class GeneratedSecret
      * @param int $length For a random password, its characters.
      * @param int $words For a passphrase, its words.
      * @param bool $withNumber For a passphrase, whether one word has a number from 0 to 99.
-     * @param ?PassphraseCapitals $capitals For a passphrase, how its words are capitalised.
+     * @param ?PassphraseCapitals $capitals For a passphrase, how its words are capitalized.
      * @param int $wordListSize For a passphrase, how many words the list it is drawn from has.
      * @param ?float $measuredBits When it was made for a requirement, what the measure gives it.
      * @param int $draws When it was made for a requirement, how many draws it took for the measure to pass it.

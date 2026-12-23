@@ -6,17 +6,17 @@ namespace ZanHosting\ZanEntropy\_dto;
 
 use ZanHosting\ZanEntropy\_enum\FigureBasis;
 
-/** One figure of the attack rates, with where it comes from. */
+/** Single benchmark or estimate figure used to compute attack rates, along with its source. */
 final readonly class AttackFigure
 {
     /**
-     * @param string $name The figure, such as `sha256` (guesses a second), `bcrypt_cost5`, `bandwidth` (bytes a second) or `memory` (bytes).
-     * @param float $value Its value.
-     * @param FigureBasis $basis Whether it was measured, scaled or estimated.
-     * @param string $source What it comes from: a published run, a specification or our own measurement.
-     * @param ?string $sourceUrl Where that is published, when it is.
-     * @param string $date The day the figure was published or worked out, as ISO 8601.
-     * @param ?string $note How it was worked out, when that needs saying.
+     * @param string $name Metric name, such as `sha256` (guesses/sec), `bcrypt_cost5`, `bandwidth` (bytes/sec), or `memory` (bytes).
+     * @param float $value Numeric value.
+     * @param FigureBasis $basis Whether this figure was measured, scaled, or estimated.
+     * @param string $source Origin of the figure (published benchmark, specification, or internal measurement).
+     * @param ?string $sourceUrl Public source URL, if available.
+     * @param string $date Publication or calculation date in ISO 8601 format.
+     * @param ?string $note Additional notes on how the figure was derived.
      */
     public function __construct(
         public string $name,

@@ -8,21 +8,20 @@ use function log;
 use function strlen;
 
 /**
- * The characters a random password is drawn from. Each leaves out the
- * characters that are hard to tell apart (0 O o 1 l I) and those that
- * break when pasted, and each is among the alphabets the measure tries,
- * so a password made from it is priced exactly.
+ * Character sets available for random password generation. Each omits
+ * visually ambiguous characters (`0 O o 1 l I`) and paste-unsafe characters,
+ * and matches a corresponding BruteForceAlphabet for exact pricing.
  */
 enum CharacterSet
 {
-    /** 64: letters and digits without 0 O o 1 l I, and - . _ ! @ # + = */
+    /** 64 characters: unambiguous alphanumerics plus `- . _ ! @ # + =`. */
     case LETTERS_DIGITS_AND_EIGHT_SYMBOLS_64;
-    /** 59: the same letters and digits, and - . _, safe in file names, addresses and shells. */
+    /** 59 characters: unambiguous alphanumerics plus `- . _`, safe in filenames, URLs, and shells. */
     case LETTERS_DIGITS_DASH_DOT_UNDERSCORE_59;
-    /** 32: lower case without l and o, and the digits 2 to 9, typed on a phone without Shift. */
+    /** 32 characters: lowercase without `l`/`o` plus digits `2`–`9`, easy to type on a phone without Shift. */
     case LOWER_CASE_AND_DIGITS_32;
 
-    /** The set's characters. */
+    /** Characters in this set. */
     public function characters(): string
     {
         return match ($this) {
@@ -34,13 +33,13 @@ enum CharacterSet
         };
     }
 
-    /** The exact bits of one character drawn from the set. */
+    /** Exact entropy in bits per character drawn uniformly from this set. */
     public function bitsPerCharacter(): float
     {
         return log(num: strlen(string: $this->characters()), base: 2);
     }
 
-    /** The alphabet the measure prices the set's passwords by. */
+    /** Corresponding BruteForceAlphabet used when pricing passwords generated from this set. */
     public function alphabet(): BruteForceAlphabet
     {
         return match ($this) {

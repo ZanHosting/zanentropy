@@ -9,24 +9,24 @@ use function strlen;
 use function substr;
 
 /**
- * What each letter costs after the one before it, learned from how the
- * first 100,000 words of the measuring list are spelled (each word once,
- * so it says how words are spelled, not which are popular). It prices
- * runs of letters no word explains, such as a made-up but pronounceable
- * name: inside words a letter costs 3.63 bits on average, against 4.70
- * for any of 26. Read whole for one measuring (726 bytes), its checksum
- * checked.
- * The file, "ZEKL" version 2: "ZEKL", version u16, alphabet size u8 (26),
- * reserved u8, then 27 rows of 26 bytes, each sixteenths of a bit: row 0
- * for the first letter of a run, row i for a letter after the i-th
- * letter; then the checksum (DataFile). Version 2 is the prototype's
- * version 1 (build_letters.php) with the checksum.
+ * Letter-bigram cost table learned from unique spellings of the first 100,000
+ * words in the measuring list (measuring spelling patterns rather than word
+ * frequency). Prices unexplained letter runs such as pronounceable invented
+ * names: inside words a letter averages 3.63 bits, compared with 4.70 for a
+ * uniform letter out of 26. Loaded whole per measurement (726 bytes) with
+ * checksum verification.
+ *
+ * File format ("ZEKL" version 2): "ZEKL", version u16, alphabet size u8 (26),
+ * reserved u8, then 27 rows of 26 bytes in sixteenths of a bit (row 0 for the
+ * first letter of a run; row i for a letter following the i-th letter), and
+ * the 16-byte checksum (DataFile). Version 2 adds the checksum to the
+ * prototype's version 1 (build_letters.php).
  */
 final readonly class LetterPairs
 {
     public const string FILE = __DIR__ . '/data/en-letter-pairs.bin';
     public const int VERSION = 2;
-    /** The bytes before the checksum. */
+    /** Payload length in bytes before the trailing checksum. */
     public const int BYTES = 710;
 
     private function __construct(private string $costs) {}
@@ -55,8 +55,8 @@ final readonly class LetterPairs
     }
 
     /**
-     * The bits of the letter numbered `$letter` (0 for a) after the
-     * letter numbered `$previous` minus one (0 at the start of a run).
+     * Returns the cost in bits of letter `$letter` (0 for `a`) following
+     * `$previous` (0 at the start of a run; otherwise letter index + 1).
      */
     public function bits(int $previous, int $letter): float
     {

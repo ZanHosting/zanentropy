@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_dto;
 
-/** How large a passphrase is: its words, whether it has a number, and the exact bits that gives. */
+/** Size parameters for a generated passphrase: word count, whether a number is appended, and the exact resulting entropy in bits. */
 final readonly class PassphraseSize
 {
     public function __construct(

@@ -6,10 +6,10 @@ namespace ZanHosting\ZanEntropy\_dto;
 
 use ZanHosting\ZanEntropy\_enum\GuessRateMethod;
 
-/** How many guesses a second an attacker makes against a storage, and how that was reached. */
+/** Estimated guesses per second an attacker can make against a storage configuration, and how that rate was derived. */
 final readonly class GuessRate
 {
-    /** @param list<AttackFigure> $figures The figures the rate was worked out from. */
+    /** @param list<AttackFigure> $figures Source figures used to calculate the rate. */
     public function __construct(
         public float $guessesPerSecond,
         public GuessRateMethod $method,

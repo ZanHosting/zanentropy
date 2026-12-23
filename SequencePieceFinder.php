@@ -19,24 +19,19 @@ use function min;
 use function round;
 
 /**
- * Words people put together, priced by how often they really are put
- * together rather than as words chosen apart: two words of the sequence
- * vocabulary next to each other, joined or with one separator between,
- * priced by the pair's own rank among the leaked passwords (WordPairFile)
- * and the measured price of a separator in a phrase; the same word typed
- * twice, with nothing or a separator between, priced by the measured price
- * of that habit; and a word with a spelling people put before or after
- * words ("4everpink", "bunnyluv"), priced by how far down the leaked list
- * that spelling moves a word. A common pair with a third word after it is
- * priced by the three words' own rank, which the word-pair file holds for
- * the 500 commonest pairs, and a common three with a fourth the same way.
- * A phrase whose words all have a capital first, whose first word alone
- * has one, or which is all in capitals is priced by the measured price of
- * that habit over the phrase in lower case.
+ * Prices common multi-word sequences by observed frequency rather than as
+ * independent words: adjacent sequence-vocabulary pairs (joined or separated
+ * by one symbol) use their rank in the word-pair file (`WordPairFile`) plus
+ * the measured separator cost; repeated identical words (with or without a
+ * separator) use the measured repetition cost; words with common prefix or
+ * suffix spellings ("4everpink", "bunnyluv") use the measured rank shift.
+ * Three- and four-word sequences extending the 500 commonest pairs use their
+ * own sequence rank. Title-cased, first-word-capitalized, and all-caps
+ * phrases add the measured capitalization habit cost on top of lowercase.
  */
 final class SequencePieceFinder
 {
-    /** The longest spelling measured before or after a word ("4evermore"). */
+    /** Longest measured prefix or suffix spelling ("4evermore"). */
     private const int LONGEST_AFFIX = 9;
 
     /**
@@ -49,7 +44,7 @@ final class SequencePieceFinder
         array &$pieces,
     ): void {
         $length = count(value: $characters);
-        /** @var array<int, list<CandidatePiece>> $byBegin The words read forwards, by where they begin. */
+        /** @var array<int, list<CandidatePiece>> $byBegin Forward-matched words indexed by start position. */
         $byBegin = [];
         foreach ($pieces as $endingHere) {
             foreach ($endingHere as $piece) {
@@ -73,12 +68,12 @@ final class SequencePieceFinder
             byBegin: $byBegin,
             pieces: $pieces,
         );
-        /** @var list<array{CandidatePiece, string, string, float, list<CandidatePiece>}> $sequences Each pair found: its piece, its words joined, its separator, what its separator costs, and its words. */
+        /** @var list<array{CandidatePiece, string, string, float, list<CandidatePiece>}> $sequences Matched pairs: piece, concatenated words, separator, separator cost, and constituent words. */
         $sequences = [];
         foreach ($byBegin as $lefts) {
             foreach ($lefts as $left) {
                 $gap = $left->end;
-                // Joined, or with one symbol between.
+                // Joined directly or separated by a single symbol.
                 $joins = [[$gap, '']];
                 if (
                     $gap < $length
@@ -91,7 +86,7 @@ final class SequencePieceFinder
                 foreach ($joins as [$rightBegin, $separator]) {
                     foreach ($byBegin[$rightBegin] ?? [] as $right) {
                         if ($left->readAs === $right->readAs) {
-                            // One price for any symbol between: which symbol it is says little.
+                            // Flat cost for any separator symbol; which symbol is used makes little difference.
                             $twice = $prices->bits(
                                 key: PatternPriceFile::WORD_TWICE
                                     . (
@@ -153,7 +148,7 @@ final class SequencePieceFinder
             }
         }
         $phrases = $sequences;
-        // A common pair and a third word after it with the same separator ("i love lillian"), then a common three and a fourth ("my name is john").
+        // Common pair followed by a third word with the same separator ("i love lillian"), then a triple plus a fourth ("my name is john").
         for ($words = 3; $words <= 4; $words++) {
             $longer = [];
             foreach ($sequences as [$sequence, $joined, $separator, $separatorBits, $read]) {
@@ -200,13 +195,13 @@ final class SequencePieceFinder
     }
 
     /**
-     * A frame people put words into, and the word in it ("i love sparrows",
-     * "ILoveMyRomeo", "romeo is my love"): a listed phrase or a word of the
-     * phrase vocabulary, then or after any word, priced as the word's own
-     * cost and the frame's measured price (PatternPriceFile::WORD_LEAD and
-     * WORD_FOLLOW), with a separator between them priced as in a phrase. A
-     * listed phrase that was not measured as a frame takes the median of
-     * those that were (`*phrase`); a word that was not is no frame.
+     * Matches common phrase frames around a word (e.g., "i love sparrows",
+     * "ILoveMyRomeo", "romeo is my love"): a listed phrase or phrase-vocabulary
+     * word before or after any word, priced as the word's own cost plus the
+     * frame's measured cost (`PatternPriceFile::WORD_LEAD` and `WORD_FOLLOW`),
+     * with any separator priced as in a phrase. Unmeasured listed phrases use
+     * the median of measured frames (`*phrase`); unmeasured single words are
+     * not treated as frames.
      *
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $byBegin
@@ -222,7 +217,7 @@ final class SequencePieceFinder
     ): void {
         $prices = $files->patternPrices;
         $length = count(value: $characters);
-        /** @var list<array{CandidatePiece, string, string, float, bool}> $frames Each frame: its piece, its text, its separator and what that costs, and whether it is a phrase. */
+        /** @var list<array{CandidatePiece, string, string, float, bool}> $frames Candidate frames: piece, text, separator, separator cost, and whether it is a multi-word phrase. */
         $frames = [];
         /** @var array<int, list<CandidatePiece>> $byEnd */
         $byEnd = [];
@@ -252,7 +247,7 @@ final class SequencePieceFinder
                 if ($price === null) {
                     continue;
                 }
-                // The word joined to the frame, or one symbol away, the phrase's own separator if it has one.
+                // Word joined directly to the frame or separated by one symbol (using the phrase's own separator if present).
                 $gaps = [[0, '']];
                 $between = $direction === 1 ? $edge : $edge - 1;
                 if (
@@ -321,11 +316,10 @@ final class SequencePieceFinder
     }
 
     /**
-     * The words `$words`, read as `$joined`, as one piece when the
-     * word-pair file holds them: their rank, the separator chosen once,
-     * what the words cost beyond their rank apart from capitals, and the
-     * capitals priced as the phrase's habit where one was measured, or word
-     * by word otherwise.
+     * Builds a single piece for `$words` (joined as `$joined`) when present in
+     * the word-pair file: rank cost, single separator choice, non-capital
+     * overhead of the words beyond their rank, and capitalization priced by the
+     * measured phrase habit when available (or per word otherwise).
      *
      * @param list<CandidatePiece> $words
      */
@@ -372,7 +366,7 @@ final class SequencePieceFinder
                 => 'all-letters',
             default => null,
         };
-        // Word by word where no habit was measured; never more than that.
+        // Fall back to per-word capitalization cost when no phrase habit was measured; never charge more than that.
         $capitalBits = $wordCapitals;
         if ($habit === 'none') {
             $capitalBits = 0.0;
@@ -405,9 +399,8 @@ final class SequencePieceFinder
     }
 
     /**
-     * A plain word with a spelling people put before it ("4everpink",
-     * "luvbunny") or after it ("bunnyluv", "jamaica4life"), for each
-     * spelling measured.
+     * Matches a plain word with a common prefix ("4everpink", "luvbunny") or
+     * suffix ("bunnyluv", "jamaica4life") for every measured affix spelling.
      *
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $byBegin
@@ -485,9 +478,9 @@ final class SequencePieceFinder
     }
 
     /**
-     * The word and its spelling as one piece: by the pair's own rank when
-     * the word-pair file holds it, with what the word costs beyond its
-     * rank; otherwise the word as priced and the spelling's measured shift.
+     * Builds a single piece for a word and its affix: uses the pair's rank from
+     * the word-pair file (plus any non-rank word overhead) when present, or the
+     * word's cost plus the affix's measured rank shift otherwise.
      */
     private static function withAffix(
         OpenDataFiles $files,

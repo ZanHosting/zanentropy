@@ -15,10 +15,10 @@ enum SlipKind: string
     /** A letter the word does not have, put in. */
     case LETTER_PUT_IN = 'ins';
     /** A letter replaced by the key next to it. */
-    case NEIGHBOURING_KEY = 'near';
+    case NEIGHBORING_KEY = 'near';
     /** A letter replaced by another letter. */
     case OTHER_LETTER = 'sub';
-    /** Two neighbouring letters swapped. */
+    /** Two neighboring letters swapped. */
     case LETTERS_SWAPPED = 'swap';
 
     /** Whether the slip adds a letter to the word, so that where it falls is counted after the word's letters. */

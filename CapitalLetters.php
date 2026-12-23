@@ -10,12 +10,13 @@ use function str_repeat;
 use function substr;
 
 /**
- * What capitals cost. Each price is a measured rank shift: how many bits
- * further down the list of leaked passwords that form moves 3,000 common
- * words and names. A word's own shares of its forms (from the words file)
- * are share costs, and a share cost times its measured ratio is the rank
- * shift. Any pattern can also be had by trying every capital form of the
- * letters, one bit a letter and one more.
+ * Calculates the guess-cost penalty for capitalization. Each price is a
+ * measured rank shift: how many bits further down the leaked-password list
+ * that capitalization form moves 3,000 common words and names. A word's own
+ * per-form share costs (from the word list) are multiplied by measured ratios
+ * to estimate rank shifts. Any capitalization pattern can also be guessed by
+ * trying every uppercase/lowercase combination of its letters (one bit per
+ * letter, plus one extra bit).
  */
 final class CapitalLetters
 {
@@ -24,16 +25,16 @@ final class CapitalLetters
     private const float ALL_BUT_FIRST_SHIFT = 14.43;
     private const float LAST_LETTER_SHIFT = 14.84;
     private const float ALTERNATING_SHIFT = 16.81;
-    /** A word's own share cost of the capital-first form, times this, is its rank shift (measured 5.05 / 3.12). */
+    /** Multiplier turning a word's capital-first share cost into its rank shift (measured 5.05 / 3.12). */
     private const float CAPITAL_FIRST_RATIO = 1.62;
-    /** The same for all capitals (measured 7.65 / 4.48). */
+    /** Multiplier turning a word's all-caps share cost into its rank shift (measured 7.65 / 4.48). */
     private const float ALL_CAPITALS_RATIO = 1.71;
-    /** Some other choice: one capital inside costs 16.99 at a given place, less log2 of its 4.5 places. */
+    /** Fallback cost for other patterns: one internal capital costs 16.99 bits at a fixed position, minus log2(4.5 positions). */
     private const float OTHER_PATTERN_BITS = 14.8;
 
     /**
-     * The pattern of capitals in `$characters`, with how many ASCII letters
-     * it has and how many of them are capitals.
+     * Identifies the capitalization pattern in `$characters`, along with the
+     * total ASCII letter count and uppercase letter count.
      *
      * @param list<string> $characters
      *

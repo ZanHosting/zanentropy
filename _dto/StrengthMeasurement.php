@@ -21,8 +21,8 @@ use ZanHosting\ZanEntropy\_enum\PieceCombination;
  * passphrase of 88 bits to about 2^32 guesses, and a known password to a
  * handful. It is for the package's own checks and tools
  * (ZanEntropy::measureInDetail()); a caller judging a password uses
- * ZanEntropy::judge(). It is never logged, cached, queued or handed on:
- * putting it into JSON or serialising it throws, and var_dump() and
+ * ZanEntropy::judge(). It is never logged, cached, queued, or forwarded:
+ * encoding it as JSON or serializing it throws, and var_dump() and
  * print_r() show nothing of it.
  */
 final readonly class StrengthMeasurement implements JsonSerializable
@@ -60,11 +60,11 @@ final readonly class StrengthMeasurement implements JsonSerializable
         );
     }
 
-    /** A measurement is never serialised, so it cannot reach a cache, a queue or a file by accident. */
+    /** Refuses serialization, so a measurement can't reach a cache, queue, or file by accident. */
     public function __serialize(): never
     {
         throw new LogicException(
-            message: 'ZanEntropy: a detailed measurement narrows the password it was taken from and is never serialised',
+            message: 'ZanEntropy: a detailed measurement narrows the password it was taken from and is never serialized',
         );
     }
 
@@ -72,12 +72,12 @@ final readonly class StrengthMeasurement implements JsonSerializable
     public function __unserialize(array $data): never
     {
         throw new LogicException(
-            message: 'ZanEntropy: a detailed measurement is never unserialised',
+            message: 'ZanEntropy: a detailed measurement is never unserialized',
         );
     }
 
     /**
-     * What var_dump() and print_r() show: nothing of the measurement.
+     * Returns empty debug info so `var_dump()` and `print_r()` reveal nothing about the measurement.
      *
      * @return array<string, string>
      */

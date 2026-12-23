@@ -8,9 +8,8 @@ use function ord;
 use function strlen;
 
 /**
- * The class of one character, as a bit so that a run's classes can be
- * joined into one mask: a small letter, a capital, a digit, an ASCII
- * symbol or space, or anything else.
+ * Classifies a character as a bit flag so a run's character classes combine
+ * into a single bitmask: lowercase, uppercase, digit, ASCII symbol/space, or other.
  */
 final class CharacterClass
 {
@@ -20,7 +19,7 @@ final class CharacterClass
     public const int SYMBOL = 8;
     public const int OTHER = 16;
 
-    /** The class of `$character`, one character (perhaps of several bytes). */
+    /** Returns the class bit for `$character` (which may be multi-byte). */
     public static function of(string $character): int
     {
         if (strlen(string: $character) > 1) {
@@ -42,7 +41,7 @@ final class CharacterClass
         return self::OTHER;
     }
 
-    /** How many characters an attacker counts for a class. */
+    /** Returns the alphabet size an attacker counts for this character class. */
     public static function size(int $class): int
     {
         return match ($class) {

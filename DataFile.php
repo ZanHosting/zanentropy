@@ -26,42 +26,39 @@ use function strlen;
 use function substr;
 
 /**
- * One of the package's data files, open to be read in place. Every file
- * has its own header, starting with a four-byte name and a two-byte
- * version, and ends with a 16-byte checksum, the xxh128 of every byte
- * before it. Every read is checked against the file's size before it is
- * made, so a damaged offset or length is a DataFileException, never a
- * read from the wrong place or a huge allocation.
- * A file is never used before it is known to be whole. The first time a
- * process opens a file, it reads it through and checks its checksum
- * (about 40 MB for the package's own files, once for each worker), and
- * keeps only the file's device, inode, size and time, so a later open of
- * the same file costs one fstat. A file larger than LARGEST_READ_WHOLE,
- * such as a 701 MB file of leaked passwords, is read through once when it
- * is installed instead, by `scripts/zanentropy-data.php verify`, which
- * writes a stamp beside it (STAMP_SUFFIX); a worker then checks the
- * stamp against the file's size and time, the digest of its first
- * megabyte and its stored checksum. A file that fails either check
- * raises a DataFileException and is not read: no answer ever comes from
- * a damaged file. The small files read whole for each string are checked
- * every time they are read.
+ * Binary data file opened for random-access reads. Every file begins with a
+ * header (four-byte magic name and two-byte version) and ends with a 16-byte
+ * xxh128 checksum covering all preceding bytes. Every read is bounds-checked
+ * against the file size first, so a corrupt offset or length throws
+ * DataFileException instead of reading out of range or allocating huge buffers.
+ *
+ * No file is used before its integrity is verified. On first open in a process,
+ * files up to LARGEST_READ_WHOLE are checksummed in full (~40 MB total for the
+ * bundled files, once per worker), and the process caches the file's device,
+ * inode, size, and mtime so subsequent opens cost a single fstat. Larger files
+ * (such as a 701 MB leaked-password file) are verified once at install time by
+ * `scripts/zanentropy-data.php verify`, which writes a sidecar stamp
+ * (STAMP_SUFFIX); workers validate that stamp against the file's size, mtime,
+ * first-megabyte digest, and stored checksum. Any failure throws
+ * DataFileException and refuses to read the file. Small files loaded whole for
+ * each measurement are checksummed on every read.
  */
 final class DataFile
 {
     public const int CHECKSUM_BYTES = 16;
-    /** The largest file read through at its first open in a process; a larger one needs a stamp. */
+    /** Maximum file size checksummed in full on first open; larger files require a verification stamp. */
     public const int LARGEST_READ_WHOLE = 64 << 20;
-    /** What the stamp of a large file adds to its path. */
+    /** Filename suffix appended for a large file's verification stamp. */
     public const string STAMP_SUFFIX = '.verified';
-    /** How much of a large file's start its stamp holds a digest of. */
+    /** Number of leading bytes hashed in a large file's verification stamp. */
     private const int STAMPED_START = 1 << 20;
 
-    /** @var array<string, string> The files found whole in this process, by path: the device, inode, size and time they had then. */
+    /** @var array<string, string> Verified files in this process, keyed by path, storing device, inode, size, and mtime. */
     private static array $verified = [];
 
     /**
      * @param resource $handle
-     * @param int $size The file's size in bytes, its checksum included.
+     * @param int $size Total file size in bytes, including the trailing checksum.
      */
     private function __construct(
         private $handle,
@@ -70,10 +67,10 @@ final class DataFile
     ) {}
 
     /**
-     * `$path`, open, with its header of `$headerBytes` checked to start
-     * with `$name` and `$version`.
+     * Opens `$path` and verifies that its `$headerBytes`-byte header begins with
+     * `$name` and `$version`.
      *
-     * @return array{self, string} The file and its header.
+     * @return array{self, string} The opened file and its raw header bytes.
      */
     public static function open(
         string $path,
@@ -135,11 +132,10 @@ final class DataFile
     }
 
     /**
-     * Reads the large file at `$path` through, and when its checksum
-     * matches writes the stamp a worker checks it by; false when it does
-     * not match, and no stamp is written. The stamp is written to a
-     * temporary name and moved into place, so a worker never reads half
-     * of one.
+     * Reads the large file at `$path` in full and, if its checksum matches,
+     * writes the verification stamp workers check. Returns false without
+     * writing a stamp on mismatch. The stamp is written atomically via a
+     * temporary file so workers never observe a partial stamp.
      */
     public static function stamp(string $path): bool
     {
@@ -178,7 +174,7 @@ final class DataFile
         }
     }
 
-    /** Whether the stamp beside this file matches it. */
+    /** Returns true if the sidecar verification stamp matches this file. */
     private function stampMatches(int $modified): bool
     {
         $stamp = @file_get_contents(filename: $this->path . self::STAMP_SUFFIX);
@@ -189,7 +185,7 @@ final class DataFile
             );
     }
 
-    /** The stamp of this file: its size, time, the digest of its first megabyte and its stored checksum. */
+    /** Builds the stamp string from this file's size, mtime, first-megabyte digest, and stored checksum. */
     private function stampLine(int $modified): string
     {
         fseek(stream: $this->handle, offset: $this->bodyEnd());
@@ -216,13 +212,13 @@ final class DataFile
         );
     }
 
-    /** Where the bytes before the checksum end. */
+    /** Byte offset where the payload ends (just before the trailing checksum). */
     public function bodyEnd(): int
     {
         return $this->size - self::CHECKSUM_BYTES;
     }
 
-    /** The `$length` bytes from `$offset`, which must lie before the checksum. */
+    /** Reads `$length` bytes starting at `$offset`, which must lie before the trailing checksum. */
     public function read(int $offset, int $length): string
     {
         if (
@@ -251,7 +247,7 @@ final class DataFile
         return $bytes;
     }
 
-    /** Whether the file's checksum matches its bytes, read through once. */
+    /** Verifies the file's checksum by reading the entire file once. */
     public function checksumMatches(): bool
     {
         $context = hash_init(algo: 'xxh128');
@@ -280,8 +276,8 @@ final class DataFile
     }
 
     /**
-     * A small file read whole, its checksum checked: the bytes before the
-     * checksum.
+     * Reads a small file in full and verifies its checksum, returning all
+     * payload bytes before the checksum.
      */
     public static function readWhole(
         string $path,
@@ -318,13 +314,13 @@ final class DataFile
         return $body;
     }
 
-    /** The checksum a file of `$bytes` ends with. */
+    /** Returns the trailing checksum stored at the end of `$bytes`. */
     public static function checksumOf(string $bytes): string
     {
         return hash(algo: 'xxh128', data: $bytes, binary: true);
     }
 
-    /** The big-endian u32 at `$at` in `$bytes`. */
+    /** Reads a big-endian uint32 at byte offset `$at` in `$bytes`. */
     public static function unsigned32(string $bytes, int $at): int
     {
         return (
@@ -341,7 +337,7 @@ final class DataFile
         );
     }
 
-    /** The big-endian u16 at `$at` in `$bytes`. */
+    /** Reads a big-endian uint16 at byte offset `$at` in `$bytes`. */
     public static function unsigned16(string $bytes, int $at): int
     {
         return (
@@ -352,7 +348,7 @@ final class DataFile
         );
     }
 
-    /** The big-endian u64 at `$at` in `$bytes`, which must be below 2^63. */
+    /** Reads a big-endian uint64 at byte offset `$at` in `$bytes` (must be below 2^63). */
     public static function unsigned64(string $bytes, int $at): int
     {
         return (

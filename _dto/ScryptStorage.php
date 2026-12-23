@@ -7,7 +7,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 use InvalidArgumentException;
 use ZanHosting\ZanEntropy\_interface\PasswordStorage;
 
-/** A secret stored under scrypt with its cost N, block size r and parallelism p. */
+/** Secret stored using scrypt with cost `N`, block size `r`, and parallelism `p`. */
 final readonly class ScryptStorage implements PasswordStorage
 {
     public function __construct(

@@ -32,14 +32,14 @@ enum SpellingSlip: string
     case LETTER_PUT_IN_INSIDE = 'ins:mid';
     case LETTER_PUT_IN_AT_END = 'ins:end';
     /** A letter replaced by the key next to it. */
-    case NEIGHBOURING_KEY_AT_START = 'near:start';
-    case NEIGHBOURING_KEY_INSIDE = 'near:mid';
-    case NEIGHBOURING_KEY_AT_END = 'near:end';
+    case NEIGHBORING_KEY_AT_START = 'near:start';
+    case NEIGHBORING_KEY_INSIDE = 'near:mid';
+    case NEIGHBORING_KEY_AT_END = 'near:end';
     /** A letter replaced by another letter. */
     case OTHER_LETTER_AT_START = 'sub:start';
     case OTHER_LETTER_INSIDE = 'sub:mid';
     case OTHER_LETTER_AT_END = 'sub:end';
-    /** Two neighbouring letters swapped. */
+    /** Two neighboring letters swapped. */
     case LETTERS_SWAPPED_AT_START = 'swap:start';
     case LETTERS_SWAPPED_INSIDE = 'swap:mid';
     case LETTERS_SWAPPED_AT_END = 'swap:end';
