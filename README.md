@@ -92,10 +92,24 @@ foreach ($judgment->advice as $item) {
     ) . "\n";
 }
 // "This password is too easy to guess."
-// "It uses one of the words people put in passwords most often."
-// "Using a capital letter at the start, or capital letters throughout, makes a password only a little harder to guess."
+// "It uses a word that's very common in passwords."
+// "Capitalizing the first letter or all letters doesn't add much strength."
 // "Dates and years are easy to guess."
 // "Use a passphrase of three random words."
+```
+
+### Showing advice in two lines
+
+Under a password field, advice is easier to scan on two lines: what's wrong, then how to fix it. `$judgment->lines()` returns them in that order:
+
+1. The verdict and any weaknesses as a `LocalizedSentences` value, which `zanlingo` joins using the target language's sentence spacing.
+2. When the password falls short, the actionable suggestion wrapped in `StrengthAdviceLine::SUGGESTION` (`"Suggestion: {suggestion}"`).
+
+Use `StrengthAdvice::isSuggestion()` if you want to group or format the items yourself. For `Summer2025!`:
+
+```
+This password is too easy to guess. It uses a word that's very common in passwords. Capitalizing the first letter or all letters doesn't add much strength. Dates and years are easy to guess.
+Suggestion: Use a passphrase of three random words.
 ```
 
 ### Generating a password or passphrase
@@ -233,6 +247,7 @@ The fresh set is intentionally difficult: out of 1.26 million candidates, only 6
 - `_dto\StrengthRequirement`, `_dto\StrengthJudgment`, `_dto\StrengthAdviceItem`, and `_dto\GeneratedSecret`: Value objects describing strength requirements, safe judgment results, localized advice items, and generated secrets.
 - `_dto\Argon2idStorage`, `_dto\BcryptStorage`, `_dto\ScryptStorage`, `_dto\Pbkdf2Sha256Storage`, and `_dto\FastHashStorage`: Password-hashing cost descriptors implementing `_interface\PasswordStorage`.
 - `_enum\StrengthGate`, `_enum\StrengthAdvice`, and `_enum\Attacker`: Enums for strength bands, user-facing advice categories, and attacker hardware profiles.
+- `_enum\StrengthAdviceLine` and `_enum\StrengthAdviceLinePlaceholder`: Wrapper templates and placeholders used when formatting advice into lines (`StrengthJudgment::lines()`).
 - `DataFileException`: Exception thrown when a bundled data file is missing, damaged, or fails bounds or checksum verification.
 
 ## Security, contributing, and license

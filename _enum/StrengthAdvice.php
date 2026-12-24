@@ -58,4 +58,34 @@ enum StrengthAdvice implements LocalizedString
     /** `$count` is the random password length needed when no passphrase of up to 10 words suffices (also fills `{number_of_characters}`). */
     #[Counted, Placeholders(StrengthAdvicePlaceholder::NUMBER_OF_CHARACTERS)]
     case USE_GENERATED_PASSWORD;
+
+    /** Returns true for actionable suggestions (shown on the second line by StrengthJudgment::lines()), and false for verdicts and weaknesses. */
+    public function isSuggestion(): bool
+    {
+        return match ($this) {
+            self::ADD_WORDS,
+            self::ADD_RANDOM_CHARACTERS,
+            self::CHOOSE_WORDS_AT_RANDOM,
+            self::USE_GENERATED_PASSPHRASE,
+            self::USE_GENERATED_PASSPHRASE_WITH_NUMBER,
+            self::USE_GENERATED_PASSWORD,
+                => true,
+            self::STRONG_ENOUGH,
+            self::NOT_STRONG_ENOUGH,
+            self::KNOWN_PASSWORD,
+            self::CONTAINS_KNOWN_PASSWORD,
+            self::VERY_COMMON_WORD,
+            self::CONTAINS_PERSONAL_WORD,
+            self::LOOK_ALIKES_ADD_LITTLE,
+            self::CAPITALS_ADD_LITTLE,
+            self::REVERSED_WORD_ADDS_LITTLE,
+            self::MISSPELLING_ADDS_LITTLE,
+            self::DATES_ARE_GUESSED,
+            self::KEYBOARD_PATTERN,
+            self::REPEATS_ADD_LITTLE,
+            self::SEQUENCE,
+            self::COMMON_PHRASE,
+                => false,
+        };
+    }
 }

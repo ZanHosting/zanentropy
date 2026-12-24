@@ -24,6 +24,7 @@ use function preg_match_all;
 use function preg_quote;
 use function preg_split;
 use function round;
+use function strval;
 use function trim;
 
 /**
@@ -80,7 +81,8 @@ final readonly class StrengthMeasure
                 files: $files,
                 search: new CheapestDescriptionSearch(
                     files: $files,
-                    contextWords: array_keys(array: $words),
+                    // PHP turns a key like "12345" into an int, so each is made a string again.
+                    contextWords: array_map(callback: strval(...), array: array_keys(array: $words)),
                 ),
                 text: $text,
             );

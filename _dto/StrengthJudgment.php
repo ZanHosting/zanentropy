@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_dto;
 
+use ZanHosting\ZanEntropy\_enum\StrengthAdviceLine;
+use ZanHosting\ZanEntropy\_enum\StrengthAdviceLinePlaceholder;
 use ZanHosting\ZanEntropy\_enum\StrengthGate;
+use ZanHosting\ZanLingo\_dto\LocalizedSentences;
+use ZanHosting\ZanLingo\_dto\LocalizedText;
 
 /**
  * Result of judging a secret against a StrengthRequirement: the gate reached,
@@ -31,4 +35,37 @@ final readonly class StrengthJudgment
         public array $advice,
         public KnownPasswordSource $knownPasswords,
     ) {}
+
+    /**
+     * Formats the advice into display lines for a form field, API, or assistant:
+     * first the verdict and any weaknesses joined as a single LocalizedSentences,
+     * followed (when the password falls short) by the suggestion wrapped in
+     * StrengthAdviceLine::SUGGESTION. A passing password returns only the first line.
+     *
+     * @return list<LocalizedSentences|LocalizedText>
+     */
+    public function lines(): array
+    {
+        $wrong = [];
+        $help = [];
+        foreach ($this->advice as $item) {
+            if ($item->advice->isSuggestion()) {
+                $help[] = $item->text();
+            } else {
+                $wrong[] = $item->text();
+            }
+        }
+        $lines = [new LocalizedSentences(sentences: $wrong)];
+        if ($help !== []) {
+            $lines[] = new LocalizedText(
+                text: StrengthAdviceLine::SUGGESTION,
+                values: [
+                    StrengthAdviceLinePlaceholder::SUGGESTION->holding(
+                        value: new LocalizedSentences(sentences: $help),
+                    ),
+                ],
+            );
+        }
+        return $lines;
+    }
 }
