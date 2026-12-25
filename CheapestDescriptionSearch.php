@@ -23,7 +23,6 @@ use function ceil;
 use function count;
 use function ctype_digit;
 use function implode;
-use function in_array;
 use function intdiv;
 use function log;
 use function max;
@@ -369,7 +368,9 @@ final class CheapestDescriptionSearch
             files: $files,
             characters: $characters,
             pieces: $found,
+            breaks: $breaks,
         );
+        /** @var array<int, list<CandidatePiece>> $found Every list was made a list again at the end of wordSequences(). */
         if ($this->contextWords !== []) {
             WordPieceFinder::contextWords(
                 characters: $characters,
@@ -538,21 +539,14 @@ final class CheapestDescriptionSearch
                 ) {
                     continue;
                 }
-                $runsOver = false;
-                for ($at = $piece->begin + 1; $at < $piece->end; $at++) {
-                    if (
-                        isset($breaks[$at])
-                        && !in_array(
-                            needle: $at,
-                            haystack: $piece->wordBegins,
-                            strict: true,
-                        )
-                    ) {
-                        $runsOver = true;
-                        break;
-                    }
-                }
-                if (!$runsOver) {
+                if (
+                    !SequencePieceFinder::runsOverBreak(
+                        begin: $piece->begin,
+                        end: $piece->end,
+                        wordBegins: $piece->wordBegins,
+                        breaks: $breaks,
+                    )
+                ) {
                     $kept[] = $piece;
                 }
             }

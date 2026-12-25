@@ -193,17 +193,19 @@ You can pass the path to a larger leaked-password file in the same format (such 
 
 ## Performance
 
-Mean time per call measured on a desktop processor (PHP 8.5, JIT disabled):
+Every number in this section was measured on one machine with one version of the code: an AMD Ryzen 7 9700X (8 cores, 16 threads) with PHP 8.5, JIT disabled, one judgment at a time, while the machine was running other work (load average about 3). Times vary by about a quarter with the load on the machine, so read them as rough.
+
+Mean time per call, over 200 generated strings per cell (three runs each; the strings come from our own generator, not from real users):
 
 | Characters | Random printable | Words | Words with look-alikes and digits | Look-alike characters only (`l1\|i!LI`) |
 |---|---|---|---|---|
-| 16 | 3.0 ms | 2.8 ms | 5.9 ms | 9.4 ms |
-| 64 | 24.3 ms | 13.2 ms | 41.2 ms | 55.6 ms |
-| 128 (maximum measured) | 69.1 ms | 30.5 ms | 97.4 ms | 130.9 ms |
+| 16 | 3.1 ms | 3.0 ms | 6.4 ms | 8.7 ms |
+| 64 | 26.2 ms | 15.8 ms | 46.5 ms | 52.0 ms |
+| 128 (maximum measured) | 76.2 ms | 35.2 ms | 113.0 ms | 122.1 ms |
 
-- **Typical user passwords:** Across 4,000 real user-chosen strings of 12 to 16 characters, a check takes 3.6 ms on average.
-- **Worst-case inputs:** Across a stress suite of 2,520 adversarial strings (16 to 320 characters of look-alikes, digits, and symbols), the slowest took 351 ms at worst and 171 ms at the median of five runs, with 18 MB peak memory. Because only the first 128 characters are measured, longer inputs don't cost more.
-- **Impact on web forms:** A pathological input can occupy a PHP worker for roughly a third of a second. Keep rate limits on password forms, and run strength checks only after cheaper validation checks have passed.
+- **Typical passwords:** Across 4,000 strings of 12 to 16 characters from our test sets, a check takes 4.0 ms on average (median 3.6 ms, slowest 14 ms) and at most 1.6 MiB.
+- **Worst-case inputs:** Across a stress suite of 2,540 adversarial strings (16 to 320 characters of look-alikes, digits, symbols, one repeated character, and capital mixes such as `AaAa…`), the median of five runs was 32 ms, the slowest string took 267 ms (499 ms for its slowest single run), and the most memory any string needed was 37 MiB (`AaAa…`; 25 MiB for 128 × `@`). Because only the first 128 characters are measured, longer inputs don't cost more. A phrase made of the same words in a different split (`a`+`aaa`, `aa`+`aa`) is worked out once, which keeps a long run of one letter or symbol from growing the work with its length.
+- **Impact on web forms:** A pathological input can occupy a PHP worker for roughly a quarter of a second. Keep rate limits on password forms, and run strength checks only after cheaper validation checks have passed.
 
 ## Known limitations
 

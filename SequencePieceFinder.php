@@ -7,15 +7,21 @@ namespace ZanHosting\ZanEntropy;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
 use ZanHosting\ZanEntropy\_enum\PieceKind;
+use function array_key_last;
+use function array_keys;
 use function array_map;
 use function array_slice;
 use function array_unique;
+use function array_values;
 use function count;
 use function implode;
+use function in_array;
+use function ksort;
 use function log;
 use function max;
 use function mb_strtolower;
 use function min;
+use function pack;
 use function round;
 
 /**
@@ -36,14 +42,21 @@ final class SequencePieceFinder
 
     /**
      * @param list<string> $characters
-     * @param array<int, list<CandidatePiece>> $pieces
+     * @param array<int, array<int, CandidatePiece>> $pieces
      */
     public static function wordSequences(
         OpenDataFiles $files,
         array $characters,
         array &$pieces,
+        array $breaks = [],
     ): void {
         $length = count(value: $characters);
+        /** @var array<int, array{int, float}> $kept Where in `$pieces[$end]` the piece over each stretch is, and what it costs, by `$end << 32 | $begin` (positions stay under 128: `StrengthMeasure::LONGEST_MEASURED` cuts the text before the search). */
+        $kept = [];
+        /** @var array<int, true> $reindex The ends whose list lost a piece. */
+        $reindex = [];
+        /** @var array<string, true> $seen The phrases made so far, by what anything built on them looks at (see `isNewPhrase()`). */
+        $seen = [];
         /** @var array<int, list<CandidatePiece>> $byBegin Forward-matched words indexed by start position. */
         $byBegin = [];
         foreach ($pieces as $endingHere) {
@@ -126,6 +139,18 @@ final class SequencePieceFinder
                             continue;
                         }
                         $separatorBits = max(0.0, $separatorBits);
+                        if (
+                            !self::isNewPhrase(
+                                seen: $seen,
+                                breaks: $breaks,
+                                words: [$left, $right],
+                                joined: $left->readAs . $right->readAs,
+                                separator: $separator,
+                                separatorBits: $separatorBits,
+                            )
+                        ) {
+                            continue;
+                        }
                         $pair = self::sequence(
                             files: $files,
                             words: [$left, $right],
@@ -135,7 +160,13 @@ final class SequencePieceFinder
                         if ($pair === null) {
                             continue;
                         }
-                        $pieces[$pair->end][] = $pair;
+                        self::keepIfCheapest(
+                            pieces: $pieces,
+                            kept: $kept,
+                            reindex: $reindex,
+                            breaks: $breaks,
+                            piece: $pair,
+                        );
                         $sequences[] = [
                             $pair,
                             $left->readAs . $right->readAs,
@@ -163,6 +194,18 @@ final class SequencePieceFinder
                     if (!$next->inSequenceVocabulary) {
                         continue;
                     }
+                    if (
+                        !self::isNewPhrase(
+                            seen: $seen,
+                            breaks: $breaks,
+                            words: [...$read, $next],
+                            joined: $joined . $next->readAs,
+                            separator: $separator,
+                            separatorBits: $separatorBits,
+                        )
+                    ) {
+                        continue;
+                    }
                     $piece = self::sequence(
                         files: $files,
                         words: [...$read, $next],
@@ -172,7 +215,13 @@ final class SequencePieceFinder
                     if ($piece === null) {
                         continue;
                     }
-                    $pieces[$piece->end][] = $piece;
+                    self::keepIfCheapest(
+                        pieces: $pieces,
+                        kept: $kept,
+                        reindex: $reindex,
+                        breaks: $breaks,
+                        piece: $piece,
+                    );
                     $longer[] = [
                         $piece,
                         $joined . $next->readAs,
@@ -191,7 +240,172 @@ final class SequencePieceFinder
             byBegin: $byBegin,
             phrases: $phrases,
             pieces: $pieces,
+            kept: $kept,
+            reindex: $reindex,
+            breaks: $breaks,
         );
+        foreach (array_keys(array: $reindex) as $end) {
+            $list = array_values(array: $pieces[(int)$end]);
+            $pieces[(int)$end] = $list;
+        }
+    }
+
+    /**
+     * Whether `$words` make a phrase worth working with: not one that runs over a break, and not one that is the same
+     * as an earlier one of the same number of words. Phrases are the same when everything that is worked out from them
+     * later is equal (see `isNewPhrase()`): the same stretch, text and separator, the same sums, and so the same bits in
+     * every piece built on them, made later than the earlier phrase's, which therefore wins every tie.
+     * A phrase that runs over a break is left out before the comparison: so is everything built on it.
+     *
+     * @param array<string, true> $seen
+     * @param list<CandidatePiece> $words
+     */
+    private static function isNewPhrase(
+        array &$seen,
+        array $breaks,
+        array $words,
+        string $joined,
+        string $separator,
+        float $separatorBits,
+    ): bool {
+        $first = $words[0];
+        $end = $words[count(value: $words) - 1]->end;
+        if ($breaks !== []) {
+            $begins = [];
+            foreach ($words as $word) {
+                $begins[] = $word->begin;
+            }
+            if (self::runsOverBreak(begin: $first->begin, end: $end, wordBegins: $begins, breaks: $breaks)) {
+                return false;
+            }
+        }
+        $extras = 0.0;
+        $wordCapitals = 0.0;
+        $lookAlikes = 0;
+        $later = [];
+        foreach ($words as $index => $word) {
+            $extras += $word->bits - $word->rankBits - $word->capitalBits;
+            $wordCapitals += $word->capitalBits;
+            $lookAlikes += $word->lookAlikes;
+            if ($index > 0) {
+                $later[$word->capitals->name ?? CapitalPattern::LOWER_CASE->name] = true;
+            }
+        }
+        ksort(array: $later);
+        $key =
+            count(value: $words)
+            . "\0"
+            . $first->begin
+            . "\0"
+            . $end
+            . "\0"
+            . $joined
+            . "\0"
+            . $separator
+            . "\0"
+            . pack('e', $separatorBits)
+            . pack('e', $extras)
+            . pack('e', $wordCapitals)
+            . "\0"
+            . ($first->capitals->name ?? CapitalPattern::LOWER_CASE->name)
+            . "\0"
+            . implode(separator: ',', array: array_keys(array: $later))
+            . "\0"
+            . $lookAlikes;
+        if (isset($seen[$key])) {
+            return false;
+        }
+        $seen[$key] = true;
+        return true;
+    }
+
+    /**
+     * Whether a piece that runs over a break (a capital that starts a word)
+     * where none of its words begins is useless: the search never keeps one.
+     *
+     * @param list<int> $wordBegins Where each word of the piece begins.
+     * @param array<int, true> $breaks
+     */
+    public static function runsOverBreak(
+        int $begin,
+        int $end,
+        array $wordBegins,
+        array $breaks,
+    ): bool {
+        for ($at = $begin + 1; $at < $end; $at++) {
+            if (
+                isset($breaks[$at])
+                && !in_array(needle: $at, haystack: $wordBegins, strict: true)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a sequence piece over `$begin` to `$end` costing `$bits` is worth
+     * making: no piece over that stretch is kept yet, or this one is cheaper.
+     * The search takes a piece of the same kind over the same stretch only for
+     * its cost (the first one made wins a tie), so a dearer or equal one made
+     * later can never be chosen, and nothing is lost by not making it.
+     *
+     * @param array<int, array{int, float}> $kept
+     */
+    private static function beatsKept(
+        array $kept,
+        int $begin,
+        int $end,
+        float $bits,
+    ): bool {
+        $held = $kept[($end << 32) | $begin] ?? null;
+        return $held === null || $bits < $held[1];
+    }
+
+    /**
+     * Adds `$piece` to the list of pieces ending where it ends, unless a piece
+     * over its stretch is as cheap or cheaper (made earlier, or a break rules
+     * it out); one it beats is taken out and this one goes where it is made, so
+     * the order of every other piece stays as it was.
+     *
+     * @param array<int, array<int, CandidatePiece>> $pieces
+     * @param array<int, array{int, float}> $kept
+     * @param array<int, true> $reindex
+     * @param array<int, true> $breaks
+     */
+    private static function keepIfCheapest(
+        array &$pieces,
+        array &$kept,
+        array &$reindex,
+        array $breaks,
+        CandidatePiece $piece,
+    ): void {
+        if (
+            !self::beatsKept(
+                kept: $kept,
+                begin: $piece->begin,
+                end: $piece->end,
+                bits: $piece->bits,
+            )
+            || (
+                $breaks !== []
+                && self::runsOverBreak(
+                    begin: $piece->begin,
+                    end: $piece->end,
+                    wordBegins: $piece->wordBegins,
+                    breaks: $breaks,
+                )
+            )
+        ) {
+            return;
+        }
+        $key = ($piece->end << 32) | $piece->begin;
+        if (isset($kept[$key])) {
+            unset($pieces[$piece->end][$kept[$key][0]]);
+            $reindex[$piece->end] = true;
+        }
+        $pieces[$piece->end][] = $piece;
+        $kept[$key] = [array_key_last(array: $pieces[$piece->end]), $piece->bits];
     }
 
     /**
@@ -206,7 +420,7 @@ final class SequencePieceFinder
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $byBegin
      * @param list<array{CandidatePiece, string, string, float, list<CandidatePiece>}> $phrases
-     * @param array<int, list<CandidatePiece>> $pieces
+     * @param array<int, array<int, CandidatePiece>> $pieces
      */
     private static function frames(
         OpenDataFiles $files,
@@ -214,6 +428,9 @@ final class SequencePieceFinder
         array $byBegin,
         array $phrases,
         array &$pieces,
+        array &$kept,
+        array &$reindex,
+        array $breaks,
     ): void {
         $prices = $files->patternPrices;
         $length = count(value: $characters);
@@ -283,31 +500,49 @@ final class SequencePieceFinder
                         }
                         $first = $direction === 1 ? $frame : $word;
                         $last = $direction === 1 ? $word : $frame;
-                        $pieces[$last->end][] = new CandidatePiece(
-                            begin: $first->begin,
-                            end: $last->end,
-                            kind: PieceKind::WORD_SEQUENCE,
-                            text: null,
-                            bits: $word->bits
-                                + max(0.0, $price)
-                                + max(
-                                    0.0,
-                                    $separatorBits,
-                                )
-                                + $frame->capitalBits,
-                            capitals: $first->capitals,
-                            capitalBits: $frame->capitalBits
-                                + $word->capitalBits,
-                            lookAlikes: $word->lookAlikes,
-                            words: max(1, $frame->words) + 1,
-                            wordBegins: [
-                                ...(
-                                    $frame->wordBegins === []
-                                        ? [$frame->begin]
-                                        : $frame->wordBegins
-                                ),
-                                $word->begin,
-                            ],
+                        $bits =
+                            $word->bits
+                            + max(0.0, $price)
+                            + max(
+                                0.0,
+                                $separatorBits,
+                            )
+                            + $frame->capitalBits;
+                        if (
+                            !self::beatsKept(
+                                kept: $kept,
+                                begin: $first->begin,
+                                end: $last->end,
+                                bits: $bits,
+                            )
+                        ) {
+                            continue;
+                        }
+                        self::keepIfCheapest(
+                            pieces: $pieces,
+                            kept: $kept,
+                            reindex: $reindex,
+                            breaks: $breaks,
+                            piece: new CandidatePiece(
+                                begin: $first->begin,
+                                end: $last->end,
+                                kind: PieceKind::WORD_SEQUENCE,
+                                text: null,
+                                bits: $bits,
+                                capitals: $first->capitals,
+                                capitalBits: $frame->capitalBits
+                                    + $word->capitalBits,
+                                lookAlikes: $word->lookAlikes,
+                                words: max(1, $frame->words) + 1,
+                                wordBegins: [
+                                    ...(
+                                        $frame->wordBegins === []
+                                            ? [$frame->begin]
+                                            : $frame->wordBegins
+                                    ),
+                                    $word->begin,
+                                ],
+                            ),
                         );
                     }
                 }
@@ -404,7 +639,7 @@ final class SequencePieceFinder
      *
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $byBegin
-     * @param array<int, list<CandidatePiece>> $pieces
+     * @param array<int, array<int, CandidatePiece>> $pieces
      */
     private static function affixes(
         OpenDataFiles $files,
