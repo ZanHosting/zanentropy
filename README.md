@@ -8,7 +8,15 @@
 composer require zanhosting/zanentropy
 ```
 
-Requires PHP 8.5 or newer with the extensions `ctype`, `filter`, `hash`, `json`, `mbstring`, and `sodium`.
+ZanHosting's PHP libraries are released together under one version number, and libraries that use each other must have the same version. Update them all at once, because Composer can leave a library unchanged when you name only that one:
+
+```sh
+composer update "zanhosting/*"
+```
+
+Versions follow [Calendar Versioning](https://calver.org) as year, month, and count: `2026.12.0` is the first version of December 2026. Code that works with one version keeps working with every later version of the same year, unless a security fix makes a change unavoidable. Anything marked `@internal` can change in any version.
+
+Requires PHP 8.5 or newer with the extensions `ctype`, `filter`, `hash`, `json`, and `mbstring`.
 
 ## Usage
 
@@ -49,7 +57,7 @@ if (!$judgment->meetsRequirement) {
 
 ### Turning advice into localized sentences
 
-Each `StrengthAdviceItem` provides a `LocalizedText` through `$item->text()`, backed by bundled word files for English, Spanish, German, Portuguese, and Japanese in `words/{de,en,es,ja,pt}.php` through `ZanEntropy::mapFolder()`. Resolve them with `zanhosting/zanlingo`:
+Each `StrengthAdviceItem` provides a `LocalizedText` through `$item->text()`, backed by bundled word files for English, Spanish, German, Portuguese, and Japanese in `words/{de,en,es,ja,pt}.php` through `ZanEntropy::textsFolder()`. Resolve them with `zanhosting/zanlingo`:
 
 ```php
 <?php
@@ -76,7 +84,7 @@ $judgment = $entropy->judge(
     ),
 );
 
-$folders = [ZanEntropy::mapFolder()];
+$folders = [ZanEntropy::textsFolder()];
 $lingo = new ZanLingo(
     catalog: new LocalizedStringCatalog(folders: $folders),
     store: new FileLocalizedStringStore(folders: $folders),
@@ -132,9 +140,11 @@ $requirement = new StrengthRequirement(
     gate: StrengthGate::GOOD,
 );
 
-$secret = $entropy->madeFor(requirement: $requirement);
+$secret = $entropy->generateFor(requirement: $requirement);
 // $secret->text (string), $secret->exactBits (float)
 ```
+
+`passphrase()` takes from `ZanEntropy::FEWEST_PASSPHRASE_WORDS` (2) to `ZanEntropy::MOST_PASSPHRASE_WORDS` (10) words.
 
 ## Return values
 
@@ -142,12 +152,12 @@ $secret = $entropy->madeFor(requirement: $requirement);
 
 - the strength gate the password reaches;
 - whether it meets the requirement;
-- the kinds of advice to show the user (each kind once, with a count where applicable, such as how many words to add). `StrengthAdviceItem::text()` builds a localized text where counts from two to ten are written as words. Suggested improvements include a small margin above the requirement so someone following the advice by hand will pass, and the advice never suggests fewer words than the user already entered. If someone entered enough words from a predictable phrase, the advice explains that the same number of random words would pass;
+- the kinds of advice to show the user, as `StrengthAdvice` cases, which can be added in any version, so a `match` on them needs a default (each kind once, with a count where applicable, such as how many words to add). `StrengthAdviceItem::text()` builds a localized text where counts from two to ten are written as words. Suggested improvements include a small margin above the requirement so someone following the advice by hand will pass, and the advice never suggests fewer words than the user already entered. If someone entered enough words from a predictable phrase, the advice explains that the same number of random words would pass;
 - which leaked-password file was used.
 
 A `StrengthJudgment` doesn't expose bit counts, crack times, or piece positions. Because the gate is a coarse strength band and the advice names only general kinds of weakness, the result doesn't narrow an attacker's search and is safe to show to the user.
 
-`ZanEntropy::measureInDetail()` returns bit counts and the matched pieces. It is intended only for the package's own tests and diagnostic tools, and its output is sensitive:
+`ZanEntropy::measureInDetail()` returns bit counts and the matched pieces. It is `@internal`, so it can change in any version, and its output is sensitive:
 
 - Knowing each piece's position, length, and bit cost is enough to reduce a five-word passphrase rated at 88 bits to a median of about 2^32 guesses.
 - A leaked password is reported as details such as "known password, 8 characters, 7.5 bits".
@@ -235,7 +245,7 @@ The fresh set is intentionally difficult: out of 1.26 million candidates, only 6
   - two words: 7 scored more than 1 bit below exact entropy (worst: 5.6 bits under);
   - three words: 1 scored below (8.9 bits under);
   - four words: none.
-  Because `madeFor()` redraws until the measured score meets the requirement, it never returns a passphrase that fails its own check.
+  Because `generateFor()` redraws until the measured score meets the requirement, it never returns a passphrase that fails its own check.
 - **Title-cased words:** Capitalizing every word is priced at its measured 2.25-bit lower bound, which rates such passwords about 6.6 bits too weak at the median.
 - **The 128-character limit:**
   - Only the first 128 characters are measured. A longer string receives the score of its first 128 characters; it isn't rated stronger for additional length and isn't rejected.
@@ -245,7 +255,7 @@ The fresh set is intentionally difficult: out of 1.26 million candidates, only 6
 
 ## Main components
 
-- `ZanEntropy`: Main entry point for judging passwords (`judge()`), generating passwords and passphrases (`madeFor()`, `passphrase()`, and `randomPassword()`), locating bundled word files (`mapFolder()`), checking data files (`checkDataFiles()`), and running diagnostic measurements (`measureInDetail()`).
+- `ZanEntropy`: Main entry point for judging passwords (`judge()`), generating passwords and passphrases (`generateFor()`, `passphrase()`, and `randomPassword()`), locating bundled word files (`textsFolder()`), and checking data files (`checkDataFiles()`).
 - `_dto\StrengthRequirement`, `_dto\StrengthJudgment`, `_dto\StrengthAdviceItem`, and `_dto\GeneratedSecret`: Value objects describing strength requirements, safe judgment results, localized advice items, and generated secrets.
 - `_dto\Argon2idStorage`, `_dto\BcryptStorage`, `_dto\ScryptStorage`, `_dto\Pbkdf2Sha256Storage`, and `_dto\FastHashStorage`: Password-hashing cost descriptors implementing `_interface\PasswordStorage`.
 - `_enum\StrengthGate`, `_enum\StrengthAdvice`, and `_enum\Attacker`: Enums for strength bands, user-facing advice categories, and attacker hardware profiles.

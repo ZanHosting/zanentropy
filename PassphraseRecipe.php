@@ -35,6 +35,8 @@ use const INF;
  * with a number from 0 to 99 on one word, and optionally capitalized. Any
  * matching string is priced as an attacker who knows the recipe would: by its
  * rank among all variants no larger than its own.
+ *
+ * @internal
  */
 final class PassphraseRecipe
 {
@@ -42,8 +44,6 @@ final class PassphraseRecipe
     public const array SEPARATORS = ['-', '.', '_', '!', '@', '#', '+', '='];
     /** The numbers the generator adds, 0 to 99, written without a leading zero. */
     public const int NUMBER_VALUES = 100;
-    public const int FEWEST_WORDS = 2;
-    public const int MOST_WORDS = 10;
     /** The longest string with no separator split into words. */
     private const int LONGEST_UNSEPARATED = 120;
     /** The longest word looked for in a string with no separator. */
@@ -133,8 +133,8 @@ final class PassphraseRecipe
                 ),
             );
             if (
-                $wordCount < self::FEWEST_WORDS
-                || $wordCount > self::MOST_WORDS
+                $wordCount < ZanEntropy::FEWEST_PASSPHRASE_WORDS
+                || $wordCount > ZanEntropy::MOST_PASSPHRASE_WORDS
                 || $numbers > 1
             ) {
                 continue;
@@ -186,7 +186,11 @@ final class PassphraseRecipe
                 );
             // The attacker who knows the recipe tries every variant no larger than this one first.
             $place = -INF;
-            for ($variantWords = self::FEWEST_WORDS; $variantWords <= self::MOST_WORDS; $variantWords++) {
+            for (
+                $variantWords = ZanEntropy::FEWEST_PASSPHRASE_WORDS;
+                $variantWords <= ZanEntropy::MOST_PASSPHRASE_WORDS;
+                $variantWords++
+            ) {
                 foreach ([false, true] as $hasSeparator) {
                     foreach ([false, true] as $hasNumber) {
                         $variant =

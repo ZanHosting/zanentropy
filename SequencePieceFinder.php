@@ -34,6 +34,8 @@ use function round;
  * Three- and four-word sequences extending the 500 commonest pairs use their
  * own sequence rank. Title-cased, first-word-capitalized, and all-caps
  * phrases add the measured capitalization habit cost on top of lowercase.
+ *
+ * @internal
  */
 final class SequencePieceFinder
 {

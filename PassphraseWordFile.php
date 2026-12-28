@@ -17,6 +17,8 @@ use function rtrim;
  * reserved u8, word count u32; followed by each word space-padded to 8 bytes
  * (so the n-th word starts at offset 12 + 8*n and reads 8 bytes), then the
  * 16-byte checksum (DataFile). Built by `scripts/zanentropy-data.php`.
+ *
+ * @internal
  */
 final class PassphraseWordFile
 {

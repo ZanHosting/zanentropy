@@ -39,7 +39,11 @@ enum CharacterSet
         return log(num: strlen(string: $this->characters()), base: 2);
     }
 
-    /** Corresponding BruteForceAlphabet used when pricing passwords generated from this set. */
+    /**
+     * Corresponding BruteForceAlphabet used when pricing passwords generated from this set.
+     *
+     * @internal
+     */
     public function alphabet(): BruteForceAlphabet
     {
         return match ($this) {

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Strategy used to combine piece costs into a total measurement. */
+/**
+ * Strategy used to combine piece costs into a total measurement.
+ *
+ * @internal
+ */
 enum PieceCombination
 {
     /** Empty string (no characters). */

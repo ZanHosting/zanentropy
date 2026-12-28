@@ -11,6 +11,8 @@ use ZanHosting\ZanEntropy\_interface\UniformIntegerSource;
 /**
  * Operating-system CSPRNG wrapper backed by PHP's `Randomizer`, which uses
  * rejection sampling to avoid modulo bias.
+ *
+ * @internal
  */
 final readonly class SecureUniformIntegers implements UniformIntegerSource
 {

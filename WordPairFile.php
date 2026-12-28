@@ -11,6 +11,8 @@ namespace ZanHosting\ZanEntropy;
  * million possible pairs among the 3,000 commonest words and names. Lets the
  * estimator price common pairs beyond the top million as pairs rather than two
  * independent words. Built by `scripts/zanentropy-data.php`.
+ *
+ * @internal
  */
 final class WordPairFile
 {

@@ -41,7 +41,11 @@ final readonly class GeneratedSecret
         public int $draws = 1,
     ) {}
 
-    /** The same secret, with what the measure gave it and how many draws it took. */
+    /**
+     * The same secret, with what the measure gave it and how many draws it took.
+     *
+     * @internal
+     */
     public function measuredAt(float $bits, int $draws): self
     {
         return clone($this, ['measuredBits' => $bits, 'draws' => $draws]);

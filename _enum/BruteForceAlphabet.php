@@ -13,6 +13,8 @@ use function str_contains;
  * its characters, counting all strings in earlier alphabets. Includes the
  * generator's own character sets so generated passwords are priced as an
  * informed attacker would.
+ *
+ * @internal
  */
 enum BruteForceAlphabet: string
 {

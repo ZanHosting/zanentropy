@@ -24,6 +24,8 @@ use ZanHosting\ZanEntropy\_enum\PieceCombination;
  * ZanEntropy::judge(). It is never logged, cached, queued, or forwarded:
  * encoding it as JSON or serializing it throws, and var_dump() and
  * print_r() show nothing of it.
+ *
+ * @internal
  */
 final readonly class StrengthMeasurement implements JsonSerializable
 {

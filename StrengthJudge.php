@@ -27,6 +27,8 @@ use function min;
  * defined in expected crack time; the storage scheme and attacker profile
  * produce a guess rate that converts each time threshold into bits:
  * log2(2 * rate * seconds), since expected time is half the keyspace.
+ *
+ * @internal
  */
 final class StrengthJudge
 {
@@ -73,7 +75,7 @@ final class StrengthJudge
     public static function bitsRequired(StrengthRequirement $requirement): float
     {
         return self::bitsToHold(
-            seconds: $requirement->gate->fromSeconds(),
+            seconds: $requirement->gate->minimumSeconds(),
             guessesPerSecond: self::guessesPerSecond(requirement: $requirement),
         );
     }
@@ -92,7 +94,7 @@ final class StrengthJudge
             $thresholds[] = new GateThreshold(
                 gate: $gate,
                 fromBits: self::bitsToHold(
-                    seconds: $gate->fromSeconds(),
+                    seconds: $gate->minimumSeconds(),
                     guessesPerSecond: $rate,
                 ),
             );
@@ -110,7 +112,7 @@ final class StrengthJudge
     ): StrengthJudgment {
         $rate = self::guessesPerSecond(requirement: $requirement);
         $required = self::bitsToHold(
-            seconds: $requirement->gate->fromSeconds(),
+            seconds: $requirement->gate->minimumSeconds(),
             guessesPerSecond: $rate,
         );
         $seconds = self::secondsToGuess(
@@ -278,7 +280,7 @@ final class StrengthJudge
             return new StrengthAdviceItem(
                 advice: StrengthAdvice::USE_GENERATED_PASSWORD,
                 count: SecretGenerator::randomPasswordLength(
-                    set: CharacterSet::LETTERS_DIGITS_AND_EIGHT_SYMBOLS_64,
+                    characterSet: CharacterSet::LETTERS_DIGITS_AND_EIGHT_SYMBOLS_64,
                     bits: $bitsRequired
                         + SecretGenerator::RANDOM_PASSWORD_MARGIN_BITS,
                 ),
@@ -287,13 +289,13 @@ final class StrengthJudge
         // Ten random words without a number only fall short where ten plus a number just pass; eleven random words then pass because a word adds more entropy than the number.
         $wordsNeededAlone = $bits <= PassphraseRecipe::bits(
             listSize: PassphraseWordFile::count(),
-            words: PassphraseRecipe::MOST_WORDS,
+            words: ZanEntropy::MOST_PASSPHRASE_WORDS,
             withNumber: false,
         )
             ? SecretGenerator::passphraseSize(bits: $bits, withNumber: false)->words
-            : PassphraseRecipe::MOST_WORDS + 1;
+            : ZanEntropy::MOST_PASSPHRASE_WORDS + 1;
         $sawEnoughWords =
-            $wordsSeen >= PassphraseRecipe::FEWEST_WORDS
+            $wordsSeen >= ZanEntropy::FEWEST_PASSPHRASE_WORDS
             && $wordsSeen >= $wordsNeededAlone;
         if ($sawEnoughWords) {
             return new StrengthAdviceItem(

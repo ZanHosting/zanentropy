@@ -22,6 +22,8 @@ use function strpos;
  * and 10,000 bytes indexed by value), 1- and 2-digit leading numbers (10 and
  * 100 bytes), and the 16-byte checksum (DataFile). Version 2 adds the checksum
  * to the prototype's version 1 (build_habits.php).
+ *
+ * @internal
  */
 final readonly class HabitPrices
 {

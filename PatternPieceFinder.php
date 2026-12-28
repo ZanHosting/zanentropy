@@ -31,6 +31,8 @@ use const PREG_SET_ORDER;
 /**
  * The pieces of a string that follow a pattern people use: a leaked
  * password, digits and years, dates, keyboard walks and sequences.
+ *
+ * @internal
  */
 final class PatternPieceFinder
 {

@@ -12,6 +12,8 @@ use ZanHosting\ZanEntropy\_dto\CandidatePiece;
  * (bit cost and split term indexed by start/end) because a 128-character string
  * has over 6,000 such runs and the optimal path uses few of them. Released
  * once the string finishes measuring.
+ *
+ * @internal
  */
 final readonly class PieceGraph
 {

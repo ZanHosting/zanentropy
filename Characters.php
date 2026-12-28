@@ -10,7 +10,11 @@ use function str_split;
 use const PREG_SPLIT_DELIM_CAPTURE;
 use const PREG_SPLIT_NO_EMPTY;
 
-/** Splits strings into grapheme characters as counted by the entropy estimator. */
+/**
+ * Splits strings into grapheme characters as counted by the entropy estimator.
+ *
+ * @internal
+ */
 final class Characters
 {
     /**

@@ -24,6 +24,8 @@ use function round;
  * It holds characters of the password (its text, the word it was read
  * as), so it stays inside the search and is never returned: what a
  * measurement returns is a MeasuredPiece, which holds none.
+ *
+ * @internal
  */
 final readonly class CandidatePiece
 {

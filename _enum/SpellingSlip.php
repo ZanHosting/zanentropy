@@ -13,6 +13,8 @@ use function substr;
  * the word it falls. Each is priced by how far down the list of leaked
  * passwords that kind of slip moves a word; the value is the key of that
  * price in the pattern prices.
+ *
+ * @internal
  */
 enum SpellingSlip: string
 {

@@ -8,6 +8,8 @@ namespace ZanHosting\ZanEntropy\_enum;
  * Modeling family chosen by a measurement. Because an attacker does not know
  * whether a secret came from a user or the generator's passphrase recipe,
  * each family carries a 1-bit overhead (half the search budget).
+ *
+ * @internal
  */
 enum DescriptionFamily
 {

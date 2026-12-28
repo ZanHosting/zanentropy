@@ -14,6 +14,8 @@ use const M_LN2;
 /**
  * Arithmetic for guess costs measured in bits. A piece costing b bits
  * represents 2^b guesses, so costs add where guess counts multiply.
+ *
+ * @internal
  */
 final class BitArithmetic
 {

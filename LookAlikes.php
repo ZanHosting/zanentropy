@@ -23,6 +23,8 @@ use function strtolower;
  * or only the first of several, moves common words. Leet substitutions occur
  * far less often than cracking folklore suggests (9 to 14 bits per kind);
  * values near 19 are lower bounds because those forms rarely appear at all.
+ *
+ * @internal
  */
 final class LookAlikes
 {

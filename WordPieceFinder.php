@@ -31,6 +31,8 @@ use function usort;
  * The pieces of a string that are words or names: listed words read
  * forwards or backwards, with capitals and look-alikes, words one slip
  * away from a listed word, and the words the caller named.
+ *
+ * @internal
  */
 final class WordPieceFinder
 {

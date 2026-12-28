@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 return [
     'attackers' => [
-        'signin_slow' => [
+        'signin_limited_hard' => [
             'class' => 'slow rate-limited sign-in',
             'reference' => 'a sign-in page that throttles hard',
             'year' => 2026,
@@ -30,7 +30,7 @@ return [
                 ],
             ],
         ],
-        'signin_fast' => [
+        'signin_limited_lightly' => [
             'class' => 'fast rate-limited sign-in',
             'reference' => 'a sign-in page that throttles lightly',
             'year' => 2026,

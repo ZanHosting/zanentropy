@@ -16,6 +16,8 @@ use function strlen;
  * folded string as well and charges the measured leaked-password shift
  * (PatternPriceFile: accented and full-width letters). Every character maps
  * 1-to-1 so piece offsets remain unchanged.
+ *
+ * @internal
  */
 final class UnicodeFolding
 {

@@ -17,6 +17,8 @@ use function substr;
  * to estimate rank shifts. Any capitalization pattern can also be guessed by
  * trying every uppercase/lowercase combination of its letters (one bit per
  * letter, plus one extra bit).
+ *
+ * @internal
  */
 final class CapitalLetters
 {

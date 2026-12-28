@@ -12,6 +12,8 @@ use function strlen;
  * adjacent-key typos. Each key's position is its row and horizontal offset in
  * key widths (rows start at 0, 1.5, 1.75, and 2.25 keys); a key in an adjacent
  * row counts as a neighbor if it lies within 0.75 key widths.
+ *
+ * @internal
  */
 final class KeyboardLayout
 {

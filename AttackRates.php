@@ -13,6 +13,8 @@ use ZanHosting\ZanEntropy\_enum\FigureBasis;
  * reference rates, memory bandwidth, and formula constants, each with its
  * basis, source, and date (`data/attack-rates.php`). Loaded as a constant
  * array cached once in OPcache across all workers.
+ *
+ * @internal
  */
 final class AttackRates
 {

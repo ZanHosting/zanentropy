@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** What kind of slip turns a listed word into what was typed. The value is how the measured prices name it. */
+/**
+ * What kind of slip turns a listed word into what was typed. The value is how the measured prices name it.
+ *
+ * @internal
+ */
 enum SlipKind: string
 {
     case LETTER_LEFT_OUT = 'del';

@@ -8,6 +8,8 @@ namespace ZanHosting\ZanEntropy\_enum;
  * Date formats recognized during strength measurement. Digit-only formats
  * have no separator; separated formats accept `/`, `-`, `.`, or `_`. Enum
  * values match the keys used in the measured price table.
+ *
+ * @internal
  */
 enum DateFormat: string
 {

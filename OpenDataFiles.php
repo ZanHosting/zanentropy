@@ -8,6 +8,8 @@ namespace ZanHosting\ZanEntropy;
  * Holds the data files opened for a single measurement. Large files are read
  * in place and small files are loaded whole; closing releases all state so
  * workers retain nothing between passwords.
+ *
+ * @internal
  */
 final readonly class OpenDataFiles
 {

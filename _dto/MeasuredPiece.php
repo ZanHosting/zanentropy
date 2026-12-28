@@ -33,6 +33,8 @@ use function round;
  * Sensitive, as the measurement it belongs to (StrengthMeasurement):
  * encoding it as JSON or serializing it throws, and var_dump() and
  * print_r() show nothing of it.
+ *
+ * @internal
  */
 final readonly class MeasuredPiece implements JsonSerializable
 {

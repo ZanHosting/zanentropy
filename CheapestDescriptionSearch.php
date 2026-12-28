@@ -48,6 +48,8 @@ use const INF;
  * a known complete path are pruned, preserving exactness while keeping long
  * strings fast. All cached state belongs to a single string and is discarded
  * afterward.
+ *
+ * @internal
  */
 final class CheapestDescriptionSearch
 {

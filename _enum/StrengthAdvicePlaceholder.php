@@ -12,6 +12,8 @@ use ZanHosting\ZanLingo\_interface\PlaceholderName;
  * Extra placeholders accepted by ZanEntropy's counted advice templates
  * alongside `{count}`: spells out 2–10 via SpelledWordCount /
  * SpelledCharacterCount, and formats numbers above 10 as locale-aware digits.
+ *
+ * @internal
  */
 enum StrengthAdvicePlaceholder: string implements PlaceholderName
 {

@@ -42,6 +42,8 @@ use function substr;
  * each form's share. Built by `scripts/zanentropy-data.php`. A single
  * measurement opens the file, caches visited blocks, and closes it; the
  * letter bitmask avoids disk reads when the next letter has no child.
+ *
+ * @internal
  */
 final class WordAndNameTrie
 {

@@ -50,6 +50,8 @@ use function substr;
  * every read so corruption throws DataFileException. Each lookup reads one
  * index pair, one bucket, and (on a hit) one class record—under 3 KB
  * regardless of file size.
+ *
+ * @internal
  */
 final class KnownPasswordFile
 {

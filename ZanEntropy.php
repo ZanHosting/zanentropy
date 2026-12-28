@@ -16,7 +16,7 @@ use ZanHosting\ZanEntropy\_enum\PassphraseCapitals;
 use ZanHosting\ZanEntropy\_enum\SecretKind;
 use ZanHosting\ZanLingo\_dto\LocalizedStringFolder;
 use ZanHosting\ZanLingo\_interface\LocalizedStringPackage;
-use ZanHosting\ZanLingo\definition\LocalizedStringMap;
+use ZanHosting\ZanLingo\definition\LocalizedStringEnumDefinition;
 
 /**
  * Estimates how hard a string is to guess (and why), generates secrets with
@@ -30,6 +30,11 @@ use ZanHosting\ZanLingo\definition\LocalizedStringMap;
  */
 final readonly class ZanEntropy implements LocalizedStringPackage
 {
+    /** The fewest words passphrase() takes. */
+    public const int FEWEST_PASSPHRASE_WORDS = 2;
+    /** The most words passphrase() takes. */
+    public const int MOST_PASSPHRASE_WORDS = 10;
+
     /** Leaked-password file used for lookups: the caller's larger file if valid, otherwise the bundled top million. */
     public string $knownPasswordFile;
 
@@ -145,22 +150,22 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         }
     }
 
-    /** Owner identifier for ZanEntropy's localized strings (`LocalizedStringMap::packageOwner()`). */
-    public static function owner(): string
+    /** Package name for ZanEntropy's localized strings (`LocalizedStringEnumDefinition::packageName()`). */
+    public static function siteOrPackageName(): string
     {
-        return LocalizedStringMap::packageOwner(
+        return LocalizedStringEnumDefinition::packageName(
             vendor: 'zanhosting',
             package: 'zanentropy',
         );
     }
 
     /** Folder descriptor for ZanEntropy's text enums and words files (for ZanLingo). */
-    public static function mapFolder(): LocalizedStringFolder
+    public static function textsFolder(): LocalizedStringFolder
     {
         return new LocalizedStringFolder(
             folder: __DIR__,
             namespace: __NAMESPACE__,
-            words: __DIR__
+            wordsFolder: __DIR__
                 . '/words',
         );
     }
@@ -174,6 +179,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
      * site's name, the person's name, the parts of their address.
      *
      * @param list<string> $contextWords
+     * @internal
      */
     public function measureInDetail(
         #[SensitiveParameter] string $text,
@@ -206,7 +212,7 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         );
     }
 
-    /** Where `$password` ranks among the leaked passwords, or null when it is not among them. Sensitive, as a detailed measurement is: for the package's own checks and tools. */
+    /** Where `$password` ranks among the leaked passwords, or null when it is not among them. The answer tells something about the password, so never log or keep it. */
     public function knownPassword(#[SensitiveParameter] string $password): ?KnownPasswordRank
     {
         $file = KnownPasswordFile::open(path: $this->knownPasswordFile);
@@ -217,13 +223,13 @@ final readonly class ZanEntropy implements LocalizedStringPackage
         }
     }
 
-    /** Generates a random password of `$length` characters from `$set`, with exact entropy bits. */
+    /** Generates a random password of `$length` characters from `$characterSet`, with exact entropy bits. */
     public function randomPassword(
-        CharacterSet $set,
+        CharacterSet $characterSet,
         int $length,
     ): GeneratedSecret {
         return new SecretGenerator()->randomPassword(
-            set: $set,
+            characterSet: $characterSet,
             length: $length,
         );
     }
@@ -242,20 +248,20 @@ final readonly class ZanEntropy implements LocalizedStringPackage
     }
 
     /** Generates a secret for `$requirement` using the smallest recipe that passes its gate when measured. */
-    public function madeFor(
+    public function generateFor(
         StrengthRequirement $requirement,
         SecretKind $kind = SecretKind::PASSPHRASE,
-        CharacterSet $set = CharacterSet::LETTERS_DIGITS_DASH_DOT_UNDERSCORE_59,
+        CharacterSet $characterSet = CharacterSet::LETTERS_DIGITS_DASH_DOT_UNDERSCORE_59,
         PassphraseCapitals $capitals = PassphraseCapitals::NONE,
         ?bool $withNumber = null,
     ): GeneratedSecret {
-        return new SecretGenerator()->madeFor(
+        return new SecretGenerator()->generateFor(
             requirement: $requirement,
             measure: new StrengthMeasure(
                 knownPasswordFile: $this->knownPasswordFile,
             ),
             kind: $kind,
-            set: $set,
+            characterSet: $characterSet,
             capitals: $capitals,
             withNumber: $withNumber,
         );

@@ -32,6 +32,8 @@ use function trim;
  * as the cheapest attacker description across human composition patterns and
  * the generator's password and passphrase recipes, and the winning pieces
  * explain why. Nothing about the input string is retained after measurement.
+ *
+ * @internal
  */
 final readonly class StrengthMeasure
 {

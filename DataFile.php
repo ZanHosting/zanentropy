@@ -42,6 +42,8 @@ use function substr;
  * first-megabyte digest, and stored checksum. Any failure throws
  * DataFileException and refuses to read the file. Small files loaded whole for
  * each measurement are checksummed on every read.
+ *
+ * @internal
  */
 final class DataFile
 {

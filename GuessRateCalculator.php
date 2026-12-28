@@ -26,6 +26,8 @@ use ZanHosting\ZanEntropy\_interface\PasswordStorage;
  * and Argon2id on GPUs is memory-bandwidth bound at roughly
  * 0.907 * bandwidth / ((3 * passes - 1) * memory). Parallelism lanes are
  * omitted because total GPU memory traffic is unchanged.
+ *
+ * @internal
  */
 final class GuessRateCalculator
 {

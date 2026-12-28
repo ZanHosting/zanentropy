@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Method used to derive the guesses-per-second rate for a storage and attacker pair. */
+/**
+ * Method used to derive the guesses-per-second rate for a storage and attacker pair.
+ *
+ * @internal
+ */
 enum GuessRateMethod
 {
     /** Caller-provided rate override. */

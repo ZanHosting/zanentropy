@@ -10,6 +10,8 @@ use function strlen;
 /**
  * Classifies a character as a bit flag so a run's character classes combine
  * into a single bitmask: lowercase, uppercase, digit, ASCII symbol/space, or other.
+ *
+ * @internal
  */
 final class CharacterClass
 {

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace ZanHosting\ZanEntropy\_enum;
 
 use ZanHosting\ZanEntropy\ZanEntropy;
+use ZanHosting\ZanLingo\_attribute\Kinds;
 use ZanHosting\ZanLingo\_attribute\PackageTexts;
-use ZanHosting\ZanLingo\_attribute\Parts;
-use ZanHosting\ZanLingo\_enum\LocalizedStringPart;
+use ZanHosting\ZanLingo\_enum\LocalizedStringKind;
 use ZanHosting\ZanLingo\_interface\LocalizedString;
 
 /**
@@ -15,7 +15,7 @@ use ZanHosting\ZanLingo\_interface\LocalizedString;
  * attacker (converted to bit thresholds by storage and attacker model). Each
  * case's localized text labels the gate alongside its time horizon.
  */
-#[PackageTexts(ZanEntropy::class), Parts([LocalizedStringPart::TEXT])]
+#[PackageTexts(ZanEntropy::class), Kinds([LocalizedStringKind::TEXT])]
 enum StrengthGate implements LocalizedString
 {
     /** Under 7 days. */
@@ -33,7 +33,7 @@ enum StrengthGate implements LocalizedString
     private const float YEAR = 365.25 * self::DAY;
 
     /** Minimum resistance time (in seconds) required to enter this gate. */
-    public function fromSeconds(): float
+    public function minimumSeconds(): float
     {
         return match ($this) {
             self::DO_NOT_USE => 0.0,
@@ -44,12 +44,16 @@ enum StrengthGate implements LocalizedString
         };
     }
 
-    /** Returns the highest gate reached by a secret expected to hold for `$seconds`. */
+    /**
+     * Returns the highest gate reached by a secret expected to hold for `$seconds`.
+     *
+     * @internal
+     */
     public static function holding(float $seconds): self
     {
         $gate = self::DO_NOT_USE;
         foreach (self::cases() as $case) {
-            if ($seconds >= $case->fromSeconds()) {
+            if ($seconds >= $case->minimumSeconds()) {
                 $gate = $case;
             }
         }

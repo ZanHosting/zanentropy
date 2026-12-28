@@ -27,6 +27,8 @@ use function ucfirst;
  * each draw depends only on the recipe (never on prior draws), so every output
  * is equally likely with entropy log2(output count). Recipe settings (length,
  * word count, number, capitalization) are public and add no entropy.
+ *
+ * @internal
  */
 final class SecretGenerator
 {
@@ -44,7 +46,7 @@ final class SecretGenerator
      * word-count advice (`StrengthJudge`), keeping both recommendations aligned.
      * Most recipe passphrases score 1.0–1.6 bits above their exact entropy,
      * though humans following advice by hand do not redraw on rejection like
-     * `madeFor()`. Two bits move ZanAuth's "good" tier from two words with a
+     * `generateFor()`. Two bits move ZanAuth's "good" tier from two words with a
      * number (0.7 bits above the gate, 2.2% rejection rate) to three words,
      * without changing other levels. Note: about 1 in 150 random word pairs
      * form a common phrase, which the estimator rightly scores lower.
@@ -67,10 +69,10 @@ final class SecretGenerator
     }
 
     /**
-     * Generates a random password of `$length` characters drawn uniformly from `$set`.
+     * Generates a random password of `$length` characters drawn uniformly from `$characterSet`.
      */
     public function randomPassword(
-        CharacterSet $set,
+        CharacterSet $characterSet,
         int $length,
     ): GeneratedSecret {
         if ($length < 1 || $length > self::LONGEST_RANDOM_PASSWORD) {
@@ -80,7 +82,7 @@ final class SecretGenerator
                     . ' characters',
             );
         }
-        $characters = $set->characters();
+        $characters = $characterSet->characters();
         $choices = strlen(string: $characters);
         $text = '';
         for ($index = 0; $index < $length; $index++) {
@@ -88,19 +90,19 @@ final class SecretGenerator
         }
         return new GeneratedSecret(
             text: $text,
-            exactBits: $length * $set->bitsPerCharacter(),
+            exactBits: $length * $characterSet->bitsPerCharacter(),
             kind: SecretKind::RANDOM_PASSWORD,
-            characterSet: $set,
+            characterSet: $characterSet,
             length: $length,
         );
     }
 
-    /** Returns the fewest characters from `$set` needed to reach at least `$bits` of entropy. */
+    /** Returns the fewest characters from `$characterSet` needed to reach at least `$bits` of entropy. */
     public static function randomPasswordLength(
-        CharacterSet $set,
+        CharacterSet $characterSet,
         float $bits,
     ): int {
-        return max(1, (int)ceil(num: ($bits / $set->bitsPerCharacter()) - 1e-9));
+        return max(1, (int)ceil(num: ($bits / $characterSet->bitsPerCharacter()) - 1e-9));
     }
 
     /**
@@ -114,14 +116,14 @@ final class SecretGenerator
         PassphraseCapitals $capitals = PassphraseCapitals::NONE,
     ): GeneratedSecret {
         if (
-            $words < PassphraseRecipe::FEWEST_WORDS
-            || $words > PassphraseRecipe::MOST_WORDS
+            $words < ZanEntropy::FEWEST_PASSPHRASE_WORDS
+            || $words > ZanEntropy::MOST_PASSPHRASE_WORDS
         ) {
             throw new InvalidArgumentException(
                 message: 'a passphrase has '
-                    . PassphraseRecipe::FEWEST_WORDS
+                    . ZanEntropy::FEWEST_PASSPHRASE_WORDS
                     . ' to '
-                    . PassphraseRecipe::MOST_WORDS
+                    . ZanEntropy::MOST_PASSPHRASE_WORDS
                     . ' words',
             );
         }
@@ -189,7 +191,7 @@ final class SecretGenerator
         ?int $listSize = null,
     ): PassphraseSize {
         $listSize ??= PassphraseWordFile::count();
-        for ($words = PassphraseRecipe::FEWEST_WORDS; $words <= PassphraseRecipe::MOST_WORDS; $words++) {
+        for ($words = ZanEntropy::FEWEST_PASSPHRASE_WORDS; $words <= ZanEntropy::MOST_PASSPHRASE_WORDS; $words++) {
             foreach ($withNumber === null ? [false, true] : [$withNumber] as $number) {
                 $exact = PassphraseRecipe::bits(
                     listSize: $listSize,
@@ -207,7 +209,7 @@ final class SecretGenerator
         }
         throw new InvalidArgumentException(
             message: 'no passphrase of up to '
-                . PassphraseRecipe::MOST_WORDS
+                . ZanEntropy::MOST_PASSPHRASE_WORDS
                 . " words gives {$bits} bits",
         );
     }
@@ -217,7 +219,7 @@ final class SecretGenerator
     {
         return PassphraseRecipe::bits(
             listSize: $listSize ?? PassphraseWordFile::count(),
-            words: PassphraseRecipe::MOST_WORDS,
+            words: ZanEntropy::MOST_PASSPHRASE_WORDS,
             withNumber: true,
         );
     }
@@ -229,11 +231,11 @@ final class SecretGenerator
      * excludes a fraction f of recipe outputs, reducing entropy by
      * log2(1 / (1 - f)); our checks show f < 1/200 (under 0.01 bits).
      */
-    public function madeFor(
+    public function generateFor(
         StrengthRequirement $requirement,
         StrengthMeasure $measure,
         SecretKind $kind = SecretKind::PASSPHRASE,
-        CharacterSet $set = CharacterSet::LETTERS_DIGITS_DASH_DOT_UNDERSCORE_59,
+        CharacterSet $characterSet = CharacterSet::LETTERS_DIGITS_DASH_DOT_UNDERSCORE_59,
         PassphraseCapitals $capitals = PassphraseCapitals::NONE,
         ?bool $withNumber = null,
     ): GeneratedSecret {
@@ -244,7 +246,7 @@ final class SecretGenerator
                 withNumber: $withNumber,
             ) : null;
         $length = self::randomPasswordLength(
-            set: $set,
+            characterSet: $characterSet,
             bits: $required + self::RANDOM_PASSWORD_MARGIN_BITS,
         );
         for ($draw = 1; $draw <= self::MOST_DRAWS; $draw++) {
@@ -253,7 +255,7 @@ final class SecretGenerator
                     words: $size->words,
                     withNumber: $size->withNumber,
                     capitals: $capitals,
-                ) : $this->randomPassword(set: $set, length: $length);
+                ) : $this->randomPassword(characterSet: $characterSet, length: $length);
             $measured = $measure->measure(text: $secret->text)->bits;
             if ($measured >= $required) {
                 return $secret->measuredAt(bits: $measured, draws: $draw);

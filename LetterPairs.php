@@ -21,6 +21,8 @@ use function substr;
  * first letter of a run; row i for a letter following the i-th letter), and
  * the 16-byte checksum (DataFile). Version 2 adds the checksum to the
  * prototype's version 1 (build_letters.php).
+ *
+ * @internal
  */
 final readonly class LetterPairs
 {

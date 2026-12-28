@@ -13,9 +13,9 @@ namespace ZanHosting\ZanEntropy\_enum;
 enum Attacker: string
 {
     /** Through a sign-in page that limits tries hard: about 5 a second. */
-    case SIGN_IN_LIMITED_HARD = 'signin_slow';
+    case SIGN_IN_LIMITED_HARD = 'signin_limited_hard';
     /** Through a sign-in page that limits tries lightly: about 100 a second. */
-    case SIGN_IN_LIMITED_LIGHTLY = 'signin_fast';
+    case SIGN_IN_LIMITED_LIGHTLY = 'signin_limited_lightly';
     /** A laptop: an Apple M5 Pro MacBook (2026), measured by us. */
     case LAPTOP = 'laptop';
     /** A mid-range gaming graphics card: an NVIDIA RTX 4070 SUPER (2024). */

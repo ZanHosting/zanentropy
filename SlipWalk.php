@@ -22,6 +22,8 @@ use function strlen;
  * Trie walks from a single start position after applying a typing slip,
  * tracking the cheapest matching word for each spanned substring
  * (`WordPieceFinder`).
+ *
+ * @internal
  */
 final class SlipWalk
 {

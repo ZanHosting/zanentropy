@@ -6,7 +6,11 @@ namespace ZanHosting\ZanEntropy\_dto;
 
 use ZanHosting\ZanEntropy\_enum\FigureBasis;
 
-/** Single benchmark or estimate figure used to compute attack rates, along with its source. */
+/**
+ * Single benchmark or estimate figure used to compute attack rates, along with its source.
+ *
+ * @internal
+ */
 final readonly class AttackFigure
 {
     /**

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Normalization form under which a piece matched the leaked-password list. */
+/**
+ * Normalization form under which a piece matched the leaked-password list.
+ *
+ * @internal
+ */
 enum KnownPasswordForm
 {
     case AS_TYPED;

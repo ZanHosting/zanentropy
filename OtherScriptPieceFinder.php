@@ -25,6 +25,8 @@ use function round;
  * two letters and Han/Hangul characters as three. Random runs in those scripts
  * are therefore rated conservatively lower because the estimator cannot tell
  * them apart from words.
+ *
+ * @internal
  */
 final class OtherScriptPieceFinder
 {

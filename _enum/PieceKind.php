@@ -7,6 +7,8 @@ namespace ZanHosting\ZanEntropy\_enum;
 /**
  * What explains a piece of a string, the way an attacker who knows that
  * kind of piece would guess it.
+ *
+ * @internal
  */
 enum PieceKind
 {

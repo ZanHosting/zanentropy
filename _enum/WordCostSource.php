@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
-/** Wordlist ordering that produced a word's cost (the cheaper of the two attacker orders is kept). */
+/**
+ * Wordlist ordering that produced a word's cost (the cheaper of the two attacker orders is kept).
+ *
+ * @internal
+ */
 enum WordCostSource
 {
     /** Ranked by frequency as a full leaked password. */

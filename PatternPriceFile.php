@@ -32,6 +32,8 @@ use function substr;
  * price in hundredths of a bit, a signed 16-bit integer; then the checksum
  * (DataFile). A key is one of the prefixes below and the pattern's text or
  * class. scripts/zanentropy-data.php builds the file.
+ *
+ * @internal
  */
 final class PatternPriceFile
 {

@@ -6,10 +6,10 @@ namespace ZanHosting\ZanEntropy\_enum;
 
 use ZanHosting\ZanEntropy\ZanEntropy;
 use ZanHosting\ZanLingo\_attribute\Counted;
+use ZanHosting\ZanLingo\_attribute\Kinds;
 use ZanHosting\ZanLingo\_attribute\PackageTexts;
-use ZanHosting\ZanLingo\_attribute\Parts;
 use ZanHosting\ZanLingo\_attribute\Placeholders;
-use ZanHosting\ZanLingo\_enum\LocalizedStringPart;
+use ZanHosting\ZanLingo\_enum\LocalizedStringKind;
 use ZanHosting\ZanLingo\_interface\LocalizedString;
 
 /**
@@ -18,9 +18,10 @@ use ZanHosting\ZanLingo\_interface\LocalizedString;
  * finally actionable suggestions (sized with margin so following them passes
  * manually, and never recommending fewer words than the user typed). Counts
  * from 2 to 10 are spelled out via StrengthAdvicePlaceholder in
- * StrengthAdviceItem::text().
+ * StrengthAdviceItem::text(). Cases can be added in any version, so a
+ * `match` on them needs a default.
  */
-#[PackageTexts(ZanEntropy::class), Parts([LocalizedStringPart::TEXT])]
+#[PackageTexts(ZanEntropy::class), Kinds([LocalizedStringKind::TEXT])]
 enum StrengthAdvice implements LocalizedString
 {
     // Verdict.
