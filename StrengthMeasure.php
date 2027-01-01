@@ -18,7 +18,6 @@ use function implode;
 use function max;
 use function mb_strlen;
 use function mb_strtolower;
-use function mb_substr;
 use function preg_match;
 use function preg_match_all;
 use function preg_quote;
@@ -72,10 +71,12 @@ final readonly class StrengthMeasure
         foreach ($contextWords as $word) {
             // Only the text's start is measured, so a longer word is looked for by its start.
             $word = mb_strtolower(
-                string: mb_substr(
-                    string: trim(string: $word),
-                    start: 0,
-                    length: self::LONGEST_MEASURED,
+                string: implode(
+                    separator: '',
+                    array: Characters::firstOf(
+                        text: trim(string: $word),
+                        most: self::LONGEST_MEASURED,
+                    ),
                 ),
             );
             if (mb_strlen(string: $word) >= self::SHORTEST_CONTEXT_WORD) {

@@ -10,9 +10,9 @@ use function array_map;
 use function array_sum;
 use function arsort;
 use function count;
+use function implode;
 use function log;
 use function max;
-use function mb_str_split;
 use function mb_strtolower;
 use function min;
 use function strtolower;
@@ -253,21 +253,21 @@ final class LookAlikes
      */
     public static function undoneInLowerCase(#[SensitiveParameter] array $characters): array
     {
-        $lowered = '';
+        $lowered = [];
         $readBack = 0;
         foreach ($characters as $character) {
             if (isset(self::LETTERS_FOR[$character])) {
-                $lowered .= self::LETTERS_FOR[$character][0];
+                $lowered[] = self::LETTERS_FOR[$character][0];
                 $readBack++;
             } else {
-                $lowered .= mb_strtolower(string: $character);
+                $lowered[] = mb_strtolower(string: $character);
             }
         }
         $bits = $readBack > 0
             ? self::price(
                 typed: $characters,
-                letters: mb_str_split(string: $lowered),
+                letters: $lowered,
             ) : 0.0;
-        return [$lowered, $readBack, $bits];
+        return [implode(separator: '', array: $lowered), $readBack, $bits];
     }
 }

@@ -9,6 +9,7 @@ use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\PieceKind;
 use ZanHosting\ZanEntropy\_enum\SlipKind;
 use ZanHosting\ZanEntropy\_enum\WordCostSource;
+use function array_map;
 use function array_reverse;
 use function array_slice;
 use function count;
@@ -16,6 +17,7 @@ use function implode;
 use function in_array;
 use function log;
 use function max;
+use function mb_convert_case;
 use function mb_str_split;
 use function mb_strlen;
 use function mb_strtolower;
@@ -27,6 +29,7 @@ use function str_contains;
 use function strlen;
 use function strtolower;
 use function usort;
+use const MB_CASE_FOLD_SIMPLE;
 
 /**
  * The pieces of a string that are words or names: listed words read
@@ -729,8 +732,15 @@ final class WordPieceFinder
     ): void {
         $length = count(value: $characters);
         $choiceBits = log(num: max(1, count(value: $contextWords)), base: 2);
+        $comparable = self::comparable(characters: $characters);
         foreach ($contextWords as $word) {
-            $wordCharacters = mb_str_split(string: $word);
+            // Split as the typed text is, so a letter and the marks on it are one character in both.
+            $wordCharacters = self::comparable(
+                characters: Characters::firstOf(
+                    text: $word,
+                    most: StrengthMeasure::LONGEST_MEASURED,
+                ),
+            );
             $wordLength = count(value: $wordCharacters);
             for ($begin = 0; $begin + $wordLength <= $length; $begin++) {
                 $typed = array_slice(
@@ -740,7 +750,7 @@ final class WordPieceFinder
                 );
                 foreach ($typed as $index => $character) {
                     $matches =
-                        mb_strtolower(string: $character)
+                        $comparable[$begin + $index]
                             === $wordCharacters[$index]
                         || in_array(
                             needle: $wordCharacters[$index],
@@ -777,5 +787,26 @@ final class WordPieceFinder
                 );
             }
         }
+    }
+
+    /**
+     * Each character as a caller's word is compared: whichever case it has,
+     * and a Latin letter without its accent, which can be written as one
+     * character or as a letter and a mark.
+     *
+     * @param list<string> $characters
+     *
+     * @return list<string>
+     */
+    private static function comparable(#[SensitiveParameter] array $characters): array
+    {
+        [$plain] = UnicodeFolding::fold(characters: $characters);
+        return array_map(
+            callback: static fn(string $character): string => mb_convert_case(
+                string: mb_strtolower(string: $character),
+                mode: MB_CASE_FOLD_SIMPLE,
+            ),
+            array: $plain,
+        );
     }
 }
