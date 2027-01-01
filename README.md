@@ -214,7 +214,7 @@ Mean time per call, over 200 generated strings per cell (three runs each; the st
 | 128 (maximum measured) | 76.2 ms | 35.2 ms | 113.0 ms | 122.1 ms |
 
 - **Typical passwords:** Across 4,000 strings of 12 to 16 characters from our test sets, a check takes 4.0 ms on average (median 3.6 ms, slowest 14 ms) and at most 1.6 MiB.
-- **Worst-case inputs:** Across a stress suite of 2,540 adversarial strings (16 to 320 characters of look-alikes, digits, symbols, one repeated character, and capital mixes such as `AaAa…`), the median of five runs was 32 ms, the slowest string took 267 ms (499 ms for its slowest single run), and the most memory any string needed was 37 MiB (`AaAa…`; 25 MiB for 128 × `@`). Because only the first 128 characters are measured, longer inputs don't cost more. A phrase made of the same words in a different split (`a`+`aaa`, `aa`+`aa`) is worked out once, which keeps a long run of one letter or symbol from growing the work with its length.
+- **Worst-case inputs:** Across a stress suite of 2,540 adversarial strings (16 to 320 characters of look-alikes, digits, symbols, one repeated character, and capital mixes such as `AaAa…`), the median of five runs was 32 ms, the slowest string took 267 ms (499 ms for its slowest single run), and the most memory any string needed was 37 MiB (`AaAa…`; 25 MiB for 128 × `@`). Because only the first 128 characters are measured, longer inputs cost no more to rate. A phrase made of the same words in a different split (`a`+`aaa`, `aa`+`aa`) is worked out once, which keeps a long run of one letter or symbol from growing the work with its length.
 - **Impact on web forms:** A pathological input can occupy a PHP worker for roughly a quarter of a second. Keep rate limits on password forms, and run strength checks only after cheaper validation checks have passed.
 
 ## Known limitations
@@ -249,6 +249,7 @@ The fresh set is intentionally difficult: out of 1.26 million candidates, only 6
 - **Title-cased words:** Capitalizing every word is priced at its measured 2.25-bit lower bound, which rates such passwords about 6.6 bits too weak at the median.
 - **The 128-character limit:**
   - Only the first 128 characters are measured. A longer string receives the score of its first 128 characters; it isn't rated stronger for additional length and isn't rejected.
+  - A character with its accents counts as one. When the first 128 characters take more than 1 KB, as a long row of emoji or letters with many stacked accents can, only the part within 1 KB is measured.
   - Any unexplained run longer than 64 characters is split into multiple runs, which adds at most 18 bits and affects only strings already above 450 bits.
   - The 128-character cap is large enough for the generator's longest passphrases to be recognized as their recipe, and the strongest storage-and-attacker combination in the package needs 89.3 bits for the top gate.
 - **Verification and logging boundaries:** Bundled data files are checked when a worker first opens them, and large external files are checked against their `.verified` stamp (see [Data files](#data-files)). Never log or cache detailed measurements (see [Return values](#return-values)).

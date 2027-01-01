@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\GateThreshold;
 use ZanHosting\ZanEntropy\_dto\StrengthAdviceItem;
 use ZanHosting\ZanEntropy\_dto\StrengthJudgment;
@@ -107,7 +108,7 @@ final class StrengthJudge
      * expected crack time, pass/fail status, and user advice (verdict first).
      */
     public static function judge(
-        StrengthMeasurement $measurement,
+        #[SensitiveParameter] StrengthMeasurement $measurement,
         StrengthRequirement $requirement,
     ): StrengthJudgment {
         $rate = self::guessesPerSecond(requirement: $requirement);
@@ -156,7 +157,7 @@ final class StrengthJudge
      * @return list<StrengthAdviceItem>
      */
     private static function advice(
-        StrengthMeasurement $measurement,
+        #[SensitiveParameter] StrengthMeasurement $measurement,
         float $bitsRequired,
     ): array {
         $missing = $bitsRequired - $measurement->bits;

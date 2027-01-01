@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use function chr;
 use function mb_ord;
 use function preg_replace;
@@ -149,7 +150,7 @@ final class UnicodeFolding
      *
      * @return array{list<string>, int, int}
      */
-    public static function fold(array $characters): array
+    public static function fold(#[SensitiveParameter] array $characters): array
     {
         $folded = [];
         $fullWidth = 0;

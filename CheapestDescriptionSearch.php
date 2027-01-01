@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\BruteForceAlphabet;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
@@ -125,7 +126,7 @@ final class CheapestDescriptionSearch
     /** @param list<string> $contextWords Lowercase words, each at least three characters long. */
     public function __construct(
         private readonly OpenDataFiles $files,
-        private readonly array $contextWords,
+        #[SensitiveParameter] private readonly array $contextWords,
     ) {
         $this->alphabets = BruteForceAlphabet::cases();
     }
@@ -140,7 +141,7 @@ final class CheapestDescriptionSearch
      *
      * @return array{float, list<CandidatePiece>, PieceCombination}
      */
-    public function describe(array $characters): array
+    public function describe(#[SensitiveParameter] array $characters): array
     {
         [$bits, $pieces, $combination] =
             $this->composed(
@@ -289,7 +290,7 @@ final class CheapestDescriptionSearch
      *
      * @return ?array<int, true>
      */
-    private static function capitalAtEachWord(array $characters): ?array
+    private static function capitalAtEachWord(#[SensitiveParameter] array $characters): ?array
     {
         $length = count(value: $characters);
         $starts = [];
@@ -338,7 +339,7 @@ final class CheapestDescriptionSearch
      * @return array{float, list<CandidatePiece>, PieceCombination}
      */
     public function composed(
-        array $characters,
+        #[SensitiveParameter] array $characters,
         float $ceiling = INF,
         array $breaks = [],
     ): array {
@@ -523,7 +524,7 @@ final class CheapestDescriptionSearch
      *
      * @return array<int, list<CandidatePiece>>
      */
-    private static function keptAtBreaks(array $pieces, array $breaks): array
+    private static function keptAtBreaks(#[SensitiveParameter] array $pieces, array $breaks): array
     {
         $words = [
             PieceKind::WORD->name => true,
@@ -570,8 +571,8 @@ final class CheapestDescriptionSearch
      * @return array{array<int, array<int, float>>, array<int, array<int, float>>, array<int, array<int, true>>}
      */
     private function symbolsAndRuns(
-        array $characters,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
         array $breaks,
     ): array {
         $length = count(value: $characters);
@@ -615,7 +616,7 @@ final class CheapestDescriptionSearch
                 $short = array_values(
                     array: array_filter(
                         array: $short,
-                        callback: static fn(CandidatePiece $piece): bool => $piece->end <= $last,
+                        callback: static fn(#[SensitiveParameter] CandidatePiece $piece): bool => $piece->end <= $last,
                     ),
                 );
                 $kept = static fn(int $end): bool => $end <= $last;
@@ -659,7 +660,7 @@ final class CheapestDescriptionSearch
      * @return array{list<CandidatePiece>, array<int, float>, array<int, float>, array<int, true>}
      */
     private function symbolAndRunsFrom(
-        array $characters,
+        #[SensitiveParameter] array $characters,
         int $begin,
         ?int $onlyEnd,
     ): array {
@@ -868,7 +869,7 @@ final class CheapestDescriptionSearch
      */
     private static function unlistedAlphabetNaming(
         int $classes,
-        array $symbols,
+        #[SensitiveParameter] array $symbols,
         int $others,
     ): ?array {
         $symbolCount = count(value: $symbols);
@@ -937,7 +938,7 @@ final class CheapestDescriptionSearch
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $pieces
      */
-    private function repeats(array $characters, array &$pieces): void
+    private function repeats(#[SensitiveParameter] array $characters, #[SensitiveParameter] array &$pieces): void
     {
         $length = count(value: $characters);
         for ($begin = 0; $begin + 1 < $length; $begin++) {
@@ -1032,7 +1033,7 @@ final class CheapestDescriptionSearch
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $pieces
      */
-    private function countedBlocks(array $characters, array &$pieces): void
+    private function countedBlocks(#[SensitiveParameter] array $characters, #[SensitiveParameter] array &$pieces): void
     {
         $length = count(value: $characters);
         $isDigit = static fn(int $at): bool => (
@@ -1144,9 +1145,9 @@ final class CheapestDescriptionSearch
      * @param list<string> $characters
      */
     private function priceWhereTheyStand(
-        array &$pieces,
+        #[SensitiveParameter] array &$pieces,
         int $length,
-        array $characters,
+        #[SensitiveParameter] array $characters,
     ): void {
         $habits = $this->files->habitPrices;
         foreach ($pieces as $end => $endingHere) {
@@ -1281,9 +1282,9 @@ final class CheapestDescriptionSearch
      * @param list<string> $characters
      */
     private function chainedEndings(
-        array &$pieces,
+        #[SensitiveParameter] array &$pieces,
         int $length,
-        array $characters,
+        #[SensitiveParameter] array $characters,
     ): void {
         if ($length < 3) {
             return;
@@ -1418,7 +1419,7 @@ final class CheapestDescriptionSearch
     }
 
     /** Returns true if trailing digits are priced as a year (1950 to 2026) rather than a general number. */
-    private static function numberClass(string $digits): string
+    private static function numberClass(#[SensitiveParameter] string $digits): string
     {
         return strlen(string: $digits) === 4
         && $digits >= '1950'
@@ -1428,7 +1429,7 @@ final class CheapestDescriptionSearch
     }
 
     /** Returns the measured cost of 1–4 trailing digits, capped at the medians used by `priceWhereTheyStand`. */
-    private function digitsAtEndBits(string $digits, bool $isYear): float
+    private function digitsAtEndBits(#[SensitiveParameter] string $digits, bool $isYear): float
     {
         $count = strlen(string: $digits);
         return min(
@@ -1449,7 +1450,7 @@ final class CheapestDescriptionSearch
      *
      * @return list<string>
      */
-    private static function rememberedSeparators(array $characters): array
+    private static function rememberedSeparators(#[SensitiveParameter] array $characters): array
     {
         $symbolCounts = [];
         foreach ($characters as $character) {
@@ -1485,7 +1486,7 @@ final class CheapestDescriptionSearch
      *
      * @param list<CandidatePiece> $path
      */
-    private static function tierOfWords(array $path): ?int
+    private static function tierOfWords(#[SensitiveParameter] array $path): ?int
     {
         $words = 0;
         $rarest = 0.0;
@@ -1530,7 +1531,7 @@ final class CheapestDescriptionSearch
      * @return array{float, list<CandidatePiece>}
      */
     private function cheapestPath(
-        PieceGraph $graph,
+        #[SensitiveParameter] PieceGraph $graph,
         ?int $tier,
         bool $withKnown,
         float $bound,
@@ -1592,12 +1593,12 @@ final class CheapestDescriptionSearch
      * @return array{float, list<CandidatePiece>}
      */
     private function pathWithin(
-        PieceGraph $graph,
+        #[SensitiveParameter] PieceGraph $graph,
         ?int $tier,
         bool $withKnown,
         array $low,
         float $limit,
-        array $rememberedIndex,
+        #[SensitiveParameter] array $rememberedIndex,
         float $tierSeparatorBits,
     ): array {
         $length = count(value: $graph->characters);
@@ -1955,7 +1956,7 @@ final class CheapestDescriptionSearch
      *
      * @return array<int, array<int, float>>
      */
-    private function lowerBounds(PieceGraph $graph, ?int $tier): array
+    private function lowerBounds(#[SensitiveParameter] PieceGraph $graph, ?int $tier): array
     {
         $length = count(value: $graph->characters);
         $rememberedIndex = array_flip(array: $graph->remembered);
@@ -2237,8 +2238,8 @@ final class CheapestDescriptionSearch
      * @param array<int, int> $slotOf
      */
     private static function offer(
-        array &$here,
-        array &$backHere,
+        #[SensitiveParameter] array &$here,
+        #[SensitiveParameter] array &$backHere,
         int $next,
         float $value,
         int $index,

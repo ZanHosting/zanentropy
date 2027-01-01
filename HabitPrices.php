@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use function ord;
 use function strlen;
 use function strpos;
@@ -70,7 +71,7 @@ final readonly class HabitPrices
     }
 
     /** Returns the index of `$symbol` in SYMBOLS, or null if not listed. */
-    public static function symbolIndex(string $symbol): ?int
+    public static function symbolIndex(#[SensitiveParameter] string $symbol): ?int
     {
         $index = strpos(haystack: self::SYMBOLS, needle: $symbol);
         return $index === false ? null : $index;

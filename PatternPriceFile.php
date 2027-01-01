@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use function array_key_exists;
 use function hash;
 use function ord;
@@ -127,7 +128,7 @@ final class PatternPriceFile
     }
 
     /** The price in bits of `$key` (a prefix above and its text), or null when nothing was measured for it. */
-    public function bits(string $key): ?float
+    public function bits(#[SensitiveParameter] string $key): ?float
     {
         if (array_key_exists(key: $key, array: $this->looked)) {
             return $this->looked[$key];

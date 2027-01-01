@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
 use ZanHosting\ZanEntropy\_enum\PieceKind;
@@ -47,11 +48,11 @@ final class SlipWalk
      */
     public function __construct(
         private readonly OpenDataFiles $files,
-        private readonly array $characters,
-        private readonly array $lowered,
+        #[SensitiveParameter] private readonly array $characters,
+        #[SensitiveParameter] private readonly array $lowered,
         private readonly int $begin,
         private readonly int $longestWord,
-        private array &$reached,
+        #[SensitiveParameter] private array &$reached,
     ) {}
 
     /**
@@ -174,7 +175,7 @@ final class SlipWalk
     }
 
     /** Records a matched word by spelling, priced from the dictionary file. */
-    private function keepFound(string $word, int $end, SlipKind $slipKind): void
+    private function keepFound(#[SensitiveParameter] string $word, int $end, SlipKind $slipKind): void
     {
         $record = $this->files->words->wordRecord(key: $word);
         if ($record === null || !($record[0] & WordAndNameTrie::IS_WORD)) {
@@ -205,7 +206,7 @@ final class SlipWalk
         string $records,
         int $at,
         int $node,
-        string $key,
+        #[SensitiveParameter] string $key,
         int $next,
         SlipKind $slipKind,
         int $slipAt,
@@ -241,7 +242,7 @@ final class SlipWalk
     private function wordsReached(
         string $records,
         int $at,
-        string $key,
+        #[SensitiveParameter] string $key,
         int $next,
     ): array {
         $words = $this->files->words;
@@ -297,7 +298,7 @@ final class SlipWalk
     private function keep(
         string $records,
         int $at,
-        string $key,
+        #[SensitiveParameter] string $key,
         int $end,
         SlipKind $slipKind,
         int $slipAt,
@@ -338,7 +339,7 @@ final class SlipWalk
      * cost, and capitalization shares.
      */
     private function keepWord(
-        string $word,
+        #[SensitiveParameter] string $word,
         int $end,
         SlipKind $slipKind,
         int $slipAt,

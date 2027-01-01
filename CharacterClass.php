@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use function ord;
 use function strlen;
 
@@ -22,7 +23,7 @@ final class CharacterClass
     public const int OTHER = 16;
 
     /** Returns the class bit for `$character` (which may be multi-byte). */
-    public static function of(string $character): int
+    public static function of(#[SensitiveParameter] string $character): int
     {
         if (strlen(string: $character) > 1) {
             return self::OTHER;

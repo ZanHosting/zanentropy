@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
 use function min;
 use function str_repeat;
@@ -42,7 +43,7 @@ final class CapitalLetters
      *
      * @return array{CapitalPattern, int, int}
      */
-    public static function pattern(array $characters): array
+    public static function pattern(#[SensitiveParameter] array $characters): array
     {
         $letters = 0;
         $capitals = 0;

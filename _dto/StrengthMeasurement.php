@@ -6,6 +6,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 
 use JsonSerializable;
 use LogicException;
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_enum\DescriptionFamily;
 use ZanHosting\ZanEntropy\_enum\PieceCombination;
 
@@ -36,8 +37,7 @@ final readonly class StrengthMeasurement implements JsonSerializable
      * @param ?float $passphraseRecipeBits What the passphrase recipe gives the string, to two decimals; null when the recipe cannot make it.
      * @param list<MeasuredPiece> $pieces The cheapest description's pieces, in order, without the characters they cover.
      * @param KnownPasswordSource $knownPasswords Which list of leaked passwords was looked in.
-     * @param int $characters How many characters the string has.
-     * @param int $measuredCharacters How many of them were measured: all of them, or the first StrengthMeasure::LONGEST_MEASURED of a longer string, whose bits are then those of its start alone.
+     * @param int $measuredCharacters How many of the string's characters were measured: all of them, or the first StrengthMeasure::LONGEST_MEASURED of a longer string, whose bits are then those of its start alone.
      * @param int $wordsSeen How many words the person sees in the measured part: the parts between its spaces and separators that have two letters or more, or, for a phrase with nothing between its words, the words the passphrase recipe reads. The advice that the same number of words picked at random would pass is given by this count.
      * @param int $mostWordsRead The most words any reading of the measured part finds: its separated parts, its pieces, or the passphrase recipe's words. Never fewer than wordsSeen. The passphrase the advice names never has fewer words than this.
      */
@@ -46,9 +46,8 @@ final readonly class StrengthMeasurement implements JsonSerializable
         public DescriptionFamily $family,
         public PieceCombination $combination,
         public ?float $passphraseRecipeBits,
-        public array $pieces,
+        #[SensitiveParameter] public array $pieces,
         public KnownPasswordSource $knownPasswords,
-        public int $characters,
         public int $measuredCharacters,
         public int $wordsSeen,
         public int $mostWordsRead,

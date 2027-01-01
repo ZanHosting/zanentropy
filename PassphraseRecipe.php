@@ -129,7 +129,7 @@ final class PassphraseRecipe
             $numbers = count(
                 value: array_filter(
                     array: $parts,
-                    callback: static fn(array $part): bool => $part[1] !== '',
+                    callback: static fn(#[SensitiveParameter] array $part): bool => $part[1] !== '',
                 ),
             );
             if (
@@ -289,7 +289,7 @@ final class PassphraseRecipe
      */
     private static function separatedParts(
         WordAndNameTrie $words,
-        array $parts,
+        #[SensitiveParameter] array $parts,
     ): ?array {
         $read = [];
         foreach ($parts as $part) {
@@ -320,7 +320,7 @@ final class PassphraseRecipe
      */
     private static function splitUnseparated(
         WordAndNameTrie $words,
-        string $text,
+        #[SensitiveParameter] string $text,
     ): ?array {
         $length = strlen(string: $text);
         if (

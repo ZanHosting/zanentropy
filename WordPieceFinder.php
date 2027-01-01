@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\PieceKind;
 use ZanHosting\ZanEntropy\_enum\SlipKind;
@@ -72,7 +73,7 @@ final class WordPieceFinder
     ];
 
     /** Whether `$character` may stand for a letter: a symbol or emoji, and not a letter, digit or look-alike. */
-    private static function isStandIn(string $character): bool
+    private static function isStandIn(#[SensitiveParameter] string $character): bool
     {
         $class = CharacterClass::of(character: $character);
         return (
@@ -109,9 +110,9 @@ final class WordPieceFinder
      */
     public static function listedWords(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
-        array &$found,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
+        #[SensitiveParameter] array &$found,
     ): void {
         $words = $files->words;
         $length = count(value: $characters);
@@ -201,8 +202,8 @@ final class WordPieceFinder
                 usort(
                     array: $next,
                     callback: static fn(
-                        array $left,
-                        array $right,
+                        #[SensitiveParameter] array $left,
+                        #[SensitiveParameter] array $right,
                     ): int => (
                         $left[1] + ($left[3] === -1 ? 0 : 1)
                         <=> $right[1] + ($right[3] === -1 ? 0 : 1)
@@ -363,9 +364,9 @@ final class WordPieceFinder
      */
     public static function slippedWords(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
-        array &$found,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
+        #[SensitiveParameter] array &$found,
     ): void {
         $words = $files->words;
         $length = count(value: $characters);
@@ -670,7 +671,7 @@ final class WordPieceFinder
      */
     private static function typedSuffixes(
         WordAndNameTrie $words,
-        array $lowered,
+        #[SensitiveParameter] array $lowered,
         int $length,
     ): array {
         $suffixes = [];
@@ -722,9 +723,9 @@ final class WordPieceFinder
      * @param array<int, list<CandidatePiece>> $pieces
      */
     public static function contextWords(
-        array $characters,
-        array $contextWords,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array $contextWords,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $length = count(value: $characters);
         $choiceBits = log(num: max(1, count(value: $contextWords)), base: 2);

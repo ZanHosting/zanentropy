@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use function ord;
 use function strlen;
 use function strpos;
@@ -173,7 +174,7 @@ final class WordAndNameTrie
      *
      * @return ?array{int, float, float, float, float, float}
      */
-    public function wordRecord(string $key): ?array
+    public function wordRecord(#[SensitiveParameter] string $key): ?array
     {
         $nodes = $this->looked[$key] ?? $this->lookUp(key: $key);
         if ($nodes[2] !== null || ($nodes[0] === null && $nodes[1] === null)) {
@@ -204,7 +205,7 @@ final class WordAndNameTrie
      * Returns true if `$key` is a forward prefix or complete word (used when
      * walking typed letters).
      */
-    public function startsAWord(string $key): bool
+    public function startsAWord(#[SensitiveParameter] string $key): bool
     {
         $nodes = $this->looked[$key] ?? $this->lookUp(key: $key);
         return (
@@ -294,7 +295,7 @@ final class WordAndNameTrie
     public static function childRecordAt(
         string $block,
         int $children,
-        string $byte,
+        #[SensitiveParameter] string $byte,
         int $recordBytes,
     ): int {
         $index = strpos(haystack: $block, needle: $byte);
@@ -333,7 +334,7 @@ final class WordAndNameTrie
      *
      * @return array{0: ?list<int>, 1: ?list<int>, 2: null}
      */
-    private function lookUp(string $key): array
+    private function lookUp(#[SensitiveParameter] string $key): array
     {
         $length = strlen(string: $key);
         // The last character begins at the last non-continuation UTF-8 byte.
@@ -377,7 +378,7 @@ final class WordAndNameTrie
      */
     private function child(
         array $node,
-        string $byte,
+        #[SensitiveParameter] string $byte,
         int $recordBytes,
         bool $forward,
     ): ?array {

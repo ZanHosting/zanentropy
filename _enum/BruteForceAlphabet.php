@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_enum;
 
+use SensitiveParameter;
 use function count;
 use function str_contains;
 
@@ -149,7 +150,7 @@ enum BruteForceAlphabet: string
      *
      * @param array<int|string, true> $characters
      */
-    public static function firstHolding(array $characters, int $from = 0): int
+    public static function firstHolding(#[SensitiveParameter] array $characters, int $from = 0): int
     {
         $alphabets = self::cases();
         $last = count(value: $alphabets) - 1;

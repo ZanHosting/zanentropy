@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\DateFormat;
 use ZanHosting\ZanEntropy\_enum\KnownPasswordForm;
@@ -90,8 +91,8 @@ final class PatternPieceFinder
      */
     public static function knownPasswords(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $length = count(value: $characters);
         $spans = [[0, $length]];
@@ -185,7 +186,7 @@ final class PatternPieceFinder
      *
      * @param list<string> $characters
      */
-    private static function onlySeparator(array $characters): ?string
+    private static function onlySeparator(#[SensitiveParameter] array $characters): ?string
     {
         $separator = null;
         $last = count(value: $characters) - 1;
@@ -220,8 +221,8 @@ final class PatternPieceFinder
      */
     public static function numbersAndDates(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $length = count(value: $characters);
         $isDigit = static fn(int $at): bool => (
@@ -437,8 +438,8 @@ final class PatternPieceFinder
      */
     private static function monthsAndYears(
         OpenDataFiles $files,
-        string $text,
-        array &$pieces,
+        #[SensitiveParameter] string $text,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $found = preg_match_all(
             pattern: '~(?<!\d)(?=((\d{1,2})([/\-._])(\d{4}|\d{2}))(?!\d))~',
@@ -500,7 +501,7 @@ final class PatternPieceFinder
      */
     private static function dateOfDigits(
         OpenDataFiles $files,
-        string $digits,
+        #[SensitiveParameter] string $digits,
     ): ?array {
         $length = strlen(string: $digits);
         $formats = self::digitDateFormats(length: $length);
@@ -587,8 +588,8 @@ final class PatternPieceFinder
      */
     public static function keyboardWalks(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $keys = KeyboardLayout::keys();
         $length = count(value: $characters);
@@ -682,7 +683,7 @@ final class PatternPieceFinder
      */
     private static function walkBits(
         OpenDataFiles $files,
-        string $text,
+        #[SensitiveParameter] string $text,
         int $keys,
         int $turns,
         int $shifted,
@@ -724,7 +725,7 @@ final class PatternPieceFinder
      * @param list<string> $characters
      * @param array<int, list<CandidatePiece>> $pieces
      */
-    public static function counting(array $characters, array &$pieces): void
+    public static function counting(#[SensitiveParameter] array $characters, #[SensitiveParameter] array &$pieces): void
     {
         $length = count(value: $characters);
         $digits = '';
@@ -812,8 +813,8 @@ final class PatternPieceFinder
      */
     public static function sequences(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $length = count(value: $characters);
         for ($begin = 0; $begin + 2 < $length; $begin++) {

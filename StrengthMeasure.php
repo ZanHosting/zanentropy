@@ -13,12 +13,12 @@ use ZanHosting\ZanEntropy\_enum\PieceCombination;
 use ZanHosting\ZanEntropy\_enum\PieceKind;
 use function array_keys;
 use function array_map;
-use function array_slice;
 use function count;
 use function implode;
 use function max;
 use function mb_strlen;
 use function mb_strtolower;
+use function mb_substr;
 use function preg_match;
 use function preg_match_all;
 use function preg_quote;
@@ -39,7 +39,7 @@ final readonly class StrengthMeasure
 {
     /**
      * Maximum prefix length measured. Longer strings are scored on their first
-     * 128 characters only: a prefix is never harder to guess than the full
+     * 128 characters only, or on fewer when those hold very many accents: a prefix is never harder to guess than the full
      * string, so this never overestimates strength while keeping work bounded.
      * 128 characters is roughly twenty words.
      */
@@ -70,7 +70,14 @@ final readonly class StrengthMeasure
     ): StrengthMeasurement {
         $words = [];
         foreach ($contextWords as $word) {
-            $word = mb_strtolower(string: trim(string: $word));
+            // Only the text's start is measured, so a longer word is looked for by its start.
+            $word = mb_strtolower(
+                string: mb_substr(
+                    string: trim(string: $word),
+                    start: 0,
+                    length: self::LONGEST_MEASURED,
+                ),
+            );
             if (mb_strlen(string: $word) >= self::SHORTEST_CONTEXT_WORD) {
                 $words[$word] = true;
             }
@@ -95,14 +102,12 @@ final readonly class StrengthMeasure
 
     private static function measured(
         OpenDataFiles $files,
-        CheapestDescriptionSearch $search,
-        string $text,
+        #[SensitiveParameter] CheapestDescriptionSearch $search,
+        #[SensitiveParameter] string $text,
     ): StrengthMeasurement {
-        $all = Characters::of(text: $text);
-        $characters = array_slice(
-            array: $all,
-            offset: 0,
-            length: self::LONGEST_MEASURED,
+        $characters = Characters::firstOf(
+            text: $text,
+            most: self::LONGEST_MEASURED,
         );
         $source = $files->knownPasswords->source(
             isLargerFile: $files->knownPasswordFileIsLarger,
@@ -115,7 +120,6 @@ final readonly class StrengthMeasure
                 passphraseRecipeBits: null,
                 pieces: [],
                 knownPasswords: $source,
-                characters: 0,
                 measuredCharacters: 0,
                 wordsSeen: 0,
                 mostWordsRead: 0,
@@ -155,7 +159,6 @@ final readonly class StrengthMeasure
                 array: $recipeIsCheaper ? $recipe[1] : $composedPieces,
             ),
             knownPasswords: $source,
-            characters: count(value: $all),
             measuredCharacters: count(value: $characters),
             wordsSeen: self::hasSeparator(text: $measured)
                 ? $wordsSeparated
@@ -221,7 +224,7 @@ final readonly class StrengthMeasure
      *
      * @param list<CandidatePiece> $pieces
      */
-    private static function wordsReadIn(array $pieces): int
+    private static function wordsReadIn(#[SensitiveParameter] array $pieces): int
     {
         $words = 0;
         foreach ($pieces as $piece) {

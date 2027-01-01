@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
 use ZanHosting\ZanEntropy\_enum\PieceKind;
@@ -56,8 +57,8 @@ final class OtherScriptPieceFinder
      */
     public static function words(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $length = count(value: $characters);
         $scriptChoiceBits = log(num: count(value: self::SCRIPTS), base: 2);
@@ -134,7 +135,7 @@ final class OtherScriptPieceFinder
     }
 
     /** The script of `$character` when it is a letter of one read here, or null. */
-    private static function scriptOf(string $character): ?string
+    private static function scriptOf(#[SensitiveParameter] string $character): ?string
     {
         if (
             preg_match(pattern: '/^\p{L}\p{M}*$/u', subject: $character)

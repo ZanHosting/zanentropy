@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_dto;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_enum\BruteForceAlphabet;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
 use ZanHosting\ZanEntropy\_enum\CharacterModel;
@@ -69,11 +70,11 @@ final readonly class CandidatePiece
         public int $begin,
         public int $end,
         public PieceKind $kind,
-        public ?string $text,
+        #[SensitiveParameter] public ?string $text,
         public float $bits,
         public bool $priceIncludesJunction = false,
         public ?PiecePlace $place = null,
-        public ?string $readAs = null,
+        #[SensitiveParameter] public ?string $readAs = null,
         public ?int $rank = null,
         public float $rankBits = 0.0,
         public ?WordCostSource $costSource = null,
@@ -90,7 +91,7 @@ final readonly class CandidatePiece
         public int $keyboardTurns = 0,
         public int $sequenceStep = 0,
         public int $words = 0,
-        public ?string $repeatedBlock = null,
+        #[SensitiveParameter] public ?string $repeatedBlock = null,
         public float $repeatTimes = 0.0,
         public float $blockBits = 0.0,
         public ?CharacterModel $characterModel = null,
@@ -109,7 +110,7 @@ final readonly class CandidatePiece
      */
     public function pricedWhereItStands(
         PieceKind $kind,
-        string $text,
+        #[SensitiveParameter] string $text,
         float $bits,
         PiecePlace $place,
     ): self {
@@ -135,7 +136,7 @@ final readonly class CandidatePiece
     }
 
     /** The same piece with its text, and for characters what each costs, filled in at the end of the search. */
-    public function finished(string $text): self
+    public function finished(#[SensitiveParameter] string $text): self
     {
         $bitsPerCharacter = $this->kind === PieceKind::CHARACTERS
             ? round(

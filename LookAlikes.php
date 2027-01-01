@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use function array_key_first;
 use function array_map;
 use function array_sum;
@@ -120,7 +121,7 @@ final class LookAlikes
      * @param list<string> $typed
      * @param list<string> $letters
      */
-    public static function price(array $typed, array $letters): float
+    public static function price(#[SensitiveParameter] array $typed, #[SensitiveParameter] array $letters): float
     {
         /** @var array<string, array{count: int, swaps: array<int|string, int>}> $kinds */
         $kinds = [];
@@ -193,8 +194,8 @@ final class LookAlikes
      * @return array{list<string>, float, int}
      */
     public static function undoEverywhere(
-        array $characters,
-        array $choice = [],
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array $choice = [],
     ): array {
         $letters = [];
         $readBack = 0;
@@ -250,7 +251,7 @@ final class LookAlikes
      *
      * @return array{string, int, float}
      */
-    public static function undoneInLowerCase(array $characters): array
+    public static function undoneInLowerCase(#[SensitiveParameter] array $characters): array
     {
         $lowered = '';
         $readBack = 0;

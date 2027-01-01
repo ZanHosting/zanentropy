@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 
 /**
@@ -27,12 +28,12 @@ final readonly class PieceGraph
      * @param list<string> $remembered The separators the search remembers, the empty one first.
      */
     public function __construct(
-        public array $characters,
-        public array $byEnd,
-        public array $byBegin,
+        #[SensitiveParameter] public array $characters,
+        #[SensitiveParameter] public array $byEnd,
+        #[SensitiveParameter] public array $byBegin,
         public array $runBits,
         public array $runSplits,
         public array $runWordLike,
-        public array $remembered,
+        #[SensitiveParameter] public array $remembered,
     ) {}
 }

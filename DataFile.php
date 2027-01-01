@@ -37,7 +37,7 @@ use function substr;
  * bundled files, once per worker), and the process caches the file's device,
  * inode, size, and mtime so subsequent opens cost a single fstat. Larger files
  * (such as a 701 MB leaked-password file) are verified once at install time by
- * `scripts/zanentropy-data.php verify`, which writes a sidecar stamp
+ * `vendor/bin/zanentropy verify`, which writes a sidecar stamp
  * (STAMP_SUFFIX); workers validate that stamp against the file's size, mtime,
  * first-megabyte digest, and stored checksum. Any failure throws
  * DataFileException and refuses to read the file. Small files loaded whole for
@@ -125,7 +125,7 @@ final class DataFile
                 throw new DataFileException(
                     message: $file->size <= self::LARGEST_READ_WHOLE
                         ? "ZanEntropy's data file {$path} does not match its checksum"
-                        : "ZanEntropy's data file {$path} has no stamp that matches it; it must be checked with `php scripts/zanentropy-data.php verify {$path}` after it is installed",
+                        : "ZanEntropy's data file {$path} has no stamp that matches it; it must be checked with `vendor/bin/zanentropy verify {$path}` after it is installed",
                 );
             }
             self::$verified[$path] = $signature;

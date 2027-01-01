@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy\_dto;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_enum\CharacterSet;
 use ZanHosting\ZanEntropy\_enum\PassphraseCapitals;
 use ZanHosting\ZanEntropy\_enum\SecretKind;
@@ -28,7 +29,7 @@ final readonly class GeneratedSecret
      * @param int $draws When it was made for a requirement, how many draws it took for the measure to pass it.
      */
     public function __construct(
-        public string $text,
+        #[SensitiveParameter] public string $text,
         public float $exactBits,
         public SecretKind $kind,
         public ?CharacterSet $characterSet = null,

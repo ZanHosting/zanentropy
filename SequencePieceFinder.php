@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ZanHosting\ZanEntropy;
 
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_dto\CandidatePiece;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
 use ZanHosting\ZanEntropy\_enum\PieceKind;
@@ -48,8 +49,8 @@ final class SequencePieceFinder
      */
     public static function wordSequences(
         OpenDataFiles $files,
-        array $characters,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array &$pieces,
         array $breaks = [],
     ): void {
         $length = count(value: $characters);
@@ -263,11 +264,11 @@ final class SequencePieceFinder
      * @param list<CandidatePiece> $words
      */
     private static function isNewPhrase(
-        array &$seen,
+        #[SensitiveParameter] array &$seen,
         array $breaks,
-        array $words,
-        string $joined,
-        string $separator,
+        #[SensitiveParameter] array $words,
+        #[SensitiveParameter] string $joined,
+        #[SensitiveParameter] string $separator,
         float $separatorBits,
     ): bool {
         $first = $words[0];
@@ -376,11 +377,11 @@ final class SequencePieceFinder
      * @param array<int, true> $breaks
      */
     private static function keepIfCheapest(
-        array &$pieces,
+        #[SensitiveParameter] array &$pieces,
         array &$kept,
         array &$reindex,
         array $breaks,
-        CandidatePiece $piece,
+        #[SensitiveParameter] CandidatePiece $piece,
     ): void {
         if (
             !self::beatsKept(
@@ -426,10 +427,10 @@ final class SequencePieceFinder
      */
     private static function frames(
         OpenDataFiles $files,
-        array $characters,
-        array $byBegin,
-        array $phrases,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array $byBegin,
+        #[SensitiveParameter] array $phrases,
+        #[SensitiveParameter] array &$pieces,
         array &$kept,
         array &$reindex,
         array $breaks,
@@ -562,8 +563,8 @@ final class SequencePieceFinder
      */
     private static function sequence(
         OpenDataFiles $files,
-        array $words,
-        string $joined,
+        #[SensitiveParameter] array $words,
+        #[SensitiveParameter] string $joined,
         float $separatorBits,
     ): ?CandidatePiece {
         $guesses = $files->wordPairs->guesses(password: $joined);
@@ -629,7 +630,7 @@ final class SequencePieceFinder
             lookAlikes: $lookAlikes,
             words: count(value: $words),
             wordBegins: array_map(
-                callback: static fn(CandidatePiece $word): int => $word->begin,
+                callback: static fn(#[SensitiveParameter] CandidatePiece $word): int => $word->begin,
                 array: $words,
             ),
         );
@@ -645,9 +646,9 @@ final class SequencePieceFinder
      */
     private static function affixes(
         OpenDataFiles $files,
-        array $characters,
-        array $byBegin,
-        array &$pieces,
+        #[SensitiveParameter] array $characters,
+        #[SensitiveParameter] array $byBegin,
+        #[SensitiveParameter] array &$pieces,
     ): void {
         $prices = $files->patternPrices;
         $length = count(value: $characters);
@@ -721,8 +722,8 @@ final class SequencePieceFinder
      */
     private static function withAffix(
         OpenDataFiles $files,
-        CandidatePiece $word,
-        string $joined,
+        #[SensitiveParameter] CandidatePiece $word,
+        #[SensitiveParameter] string $joined,
         int $begin,
         int $end,
         float $affixBits,

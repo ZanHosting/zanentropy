@@ -6,6 +6,7 @@ namespace ZanHosting\ZanEntropy\_dto;
 
 use JsonSerializable;
 use LogicException;
+use SensitiveParameter;
 use ZanHosting\ZanEntropy\_enum\BruteForceAlphabet;
 use ZanHosting\ZanEntropy\_enum\CapitalPattern;
 use ZanHosting\ZanEntropy\_enum\CharacterModel;
@@ -92,7 +93,7 @@ final readonly class MeasuredPiece implements JsonSerializable
     ) {}
 
     /** The piece without its characters, from what the search found. */
-    public static function of(CandidatePiece $piece): self
+    public static function of(#[SensitiveParameter] CandidatePiece $piece): self
     {
         return new self(
             begin: $piece->begin,
